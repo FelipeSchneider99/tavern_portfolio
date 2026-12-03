@@ -159,6 +159,7 @@ export function Experience() {
 
   function resume() {
     if (!musicMuted) resumeMusic()
+    closeInteraction()
     setPaused(false)
     void requestCapture()
   }

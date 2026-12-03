@@ -28,15 +28,28 @@ export function PauseMenu({
     primaryAction.current?.focus()
   }, [showBoard, showControls])
 
+  function goBack() {
+    if (showBoard) onCloseBoard()
+    else if (showControls) setShowControls(false)
+    else onResume()
+  }
+
   return (
     <dialog
       ref={dialog}
       className="interaction-panel pause-menu"
       aria-labelledby="pause-title"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        if (!event.repeat) goBack()
+      }}
       onCancel={(event) => {
         event.preventDefault()
-        if (showBoard) onCloseBoard()
-        else if (showControls) setShowControls(false)
+        goBack()
+      }}
+      onClose={(event) => {
+        if (!event.currentTarget.open) onResume()
       }}
     >
       {showBoard ? (
