@@ -1,0 +1,39 @@
+# Dependencies, generated output, and test artifacts
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.sample
+*.local
+.npmrc
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Editor, OS, and local tools
+.idea/
+.vscode/
+/.codex/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Blender source files, backups, and local exports
+*.blend
+*.blend[0-9]*
+*.bak
+/exports/
+/.local/
+
+# Local dialogue manuscript
+/Dialogos_NPCs.md
