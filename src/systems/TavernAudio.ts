@@ -1,37 +1,60 @@
 type Position = { x: number; y: number; z: number }
+export type AudioVolumes = { master: number; music: number }
 
+const volumeKey = 'tavern.audio.v1'
+const defaultVolumes: AudioVolumes = { master: 100, music: 100 }
+const ocarinaLevel = 0.38
 const audioDirectory = import.meta.env.BASE_URL + 'audio/'
 const tracks = [
   'luz-de-brasa-acompanhamento.ogg',
   'luz-de-brasa-ocarina.ogg',
 ] as const
 
+export function readAudioVolumes(): AudioVolumes {
+  try {
+    const stored = JSON.parse(localStorage.getItem(volumeKey) ?? 'null')
+    if (stored && [stored.master, stored.music].every((value) =>
+      Number.isInteger(value) && value >= 0 && value <= 100,
+    )) return { master: stored.master, music: stored.music }
+  } catch { /* Audio controls still work when storage is unavailable. */ }
+  return defaultVolumes
+}
+
+export function saveAudioVolumes(volumes: AudioVolumes) {
+  try {
+    localStorage.setItem(volumeKey, JSON.stringify(volumes))
+  } catch { /* Keep the current settings for this session. */ }
+}
+
 export class TavernAudio {
   private readonly context = new AudioContext()
   private readonly master = this.context.createGain()
+  private readonly music = this.context.createGain()
   private readonly accompaniment = this.context.createGain()
   private readonly ocarina = this.context.createGain()
   private readonly spatial = new PannerNode(this.context, {
     panningModel: 'equalpower',
     distanceModel: 'exponential',
-    refDistance: 1.45,
+    refDistance: 1.4,
     maxDistance: 18,
-    rolloffFactor: 1.8,
+    rolloffFactor: 1.2,
   })
   private readonly requests = new AbortController()
   private buffers: AudioBuffer[] | undefined
   private loading = false
   private started = false
   private inside = false
-  private muted = false
   private hasEmitter = false
+  private ryuPlaying = true
 
-  constructor() {
-    this.master.gain.value = 0
+  constructor(private volumes: AudioVolumes = defaultVolumes) {
+    this.master.gain.value = 0.55 * volumes.master / 100
+    this.music.gain.value = 0
     this.accompaniment.gain.value = 0.24
     this.ocarina.gain.value = 0
-    this.accompaniment.connect(this.master)
-    this.ocarina.connect(this.spatial).connect(this.master)
+    this.accompaniment.connect(this.music)
+    this.ocarina.connect(this.spatial).connect(this.music)
+    this.music.connect(this.master)
     this.master.connect(this.context.destination)
   }
 
@@ -77,20 +100,34 @@ export class TavernAudio {
 
   setInside(inside: boolean) {
     this.inside = inside
-    this.updateVolume()
+    this.updateMusicVolume()
     this.startIfInside()
   }
 
-  setMuted(muted: boolean) {
-    this.muted = muted
-    this.updateVolume()
+  setVolumes(volumes: AudioVolumes) {
+    this.volumes = volumes
+    this.fadeGain(this.master, 0.55 * volumes.master / 100)
+    this.updateMusicVolume()
   }
 
-  private updateVolume() {
-    const gain = this.master.gain
+  setRyuPlaying(playing: boolean) {
+    if (this.ryuPlaying === playing) return
+    this.ryuPlaying = playing
+    this.updateOcarinaVolume()
+  }
+
+  private updateMusicVolume() {
+    this.fadeGain(this.music, this.inside ? this.volumes.music / 100 : 0)
+  }
+
+  private updateOcarinaVolume() {
+    this.fadeGain(this.ocarina, this.hasEmitter && this.ryuPlaying ? ocarinaLevel : 0)
+  }
+
+  private fadeGain(node: GainNode, value: number) {
     const now = this.context.currentTime
-    gain.cancelScheduledValues(now)
-    gain.setTargetAtTime(this.inside && !this.muted ? 0.55 : 0, now, 0.09)
+    node.gain.cancelScheduledValues(now)
+    node.gain.setTargetAtTime(value, now, 0.04)
   }
 
   updateSpatial(position: Position, forward: Position, up: Position, emitter: Position | null) {
@@ -115,7 +152,7 @@ export class TavernAudio {
     }
     if (Boolean(emitter) !== this.hasEmitter) {
       this.hasEmitter = Boolean(emitter)
-      update(this.ocarina.gain, this.hasEmitter ? 0.9 : 0)
+      this.updateOcarinaVolume()
     }
   }
 

@@ -23,7 +23,8 @@ import { experienceReducer } from '../systems/ExperienceManager'
 import { releasePointerLock } from '../systems/InteractionSystem'
 import { findNpcInAim, prepareNpcAim } from '../systems/NpcInteraction'
 import type { NpcTarget } from '../systems/NpcInteraction'
-import { TavernAudio } from '../systems/TavernAudio'
+import { readAudioVolumes, saveAudioVolumes, TavernAudio } from '../systems/TavernAudio'
+import type { AudioVolumes } from '../systems/TavernAudio'
 
 function SceneReady({ onReady }: { onReady: () => void }) {
   const scene = useThree((root) => root.scene)
@@ -49,10 +50,11 @@ export function Experience() {
   const [npc, setNpc] = useState<NpcTarget | null>(null)
   const [focusedNpc, setFocusedNpc] = useState<NpcTarget | null>(null)
   const [aimedNpc, setAimedNpc] = useState<NpcId | null>(null)
-  const [musicMuted, setMusicMuted] = useState(false)
+  const [volumes, setVolumes] = useState(readAudioVolumes)
   const viewport = useRef<HTMLDivElement>(null)
   const getSceneState = useRef<RootState['get']>(null)
   const wantsCapture = useRef(false)
+  const hadCapture = useRef(false)
   const music = useRef<TavernAudio>(null)
   const onReady = useCallback(() => setReady(true), [])
   const playing = state !== 'LANDING' && !paused
@@ -62,6 +64,10 @@ export function Experience() {
   useEffect(() => {
     music.current?.setInside(inside)
   }, [inside])
+
+  useEffect(() => {
+    music.current?.setRyuPlaying(npc?.id !== 'ryu')
+  }, [npc])
 
   useEffect(() => () => {
     music.current?.dispose()
@@ -87,30 +93,34 @@ export function Experience() {
     } catch { /* Mouse movement within the canvas still drives the camera. */ }
   }, [])
 
-  const closeDialogue = useCallback(() => {
+  const closeDialogue = useCallback((capture = true) => {
     closeInteraction()
-    void requestCapture()
+    if (capture) void requestCapture()
   }, [closeInteraction, requestCapture])
 
-  const openMenu = useCallback(() => {
+  const releaseCapture = useCallback(() => {
     wantsCapture.current = false
+    hadCapture.current = false
+    releasePointerLock(viewport.current?.querySelector('canvas') ?? null)
+  }, [])
+
+  const openMenu = useCallback(() => {
+    releaseCapture()
     setPaused(true)
     closeInteraction()
-    releasePointerLock(viewport.current?.querySelector('canvas') ?? null)
-  }, [closeInteraction])
+  }, [closeInteraction, releaseCapture])
 
   useEffect(() => {
     const viewportElement = viewport.current
-    let hadCapture = false
     function onLockChange() {
       const canvas = viewportElement?.querySelector('canvas') ?? null
       if (canvas && document.pointerLockElement === canvas) {
-        hadCapture = wantsCapture.current
-        if (!hadCapture) releasePointerLock(canvas)
+        hadCapture.current = wantsCapture.current
+        if (!hadCapture.current) releasePointerLock(canvas)
         return
       }
-      const lostCapture = hadCapture
-      hadCapture = false
+      const lostCapture = hadCapture.current
+      hadCapture.current = false
       // A browser can consume Esc itself and send only pointerlockchange.
       if (lostCapture && wantsCapture.current) openMenu()
     }
@@ -129,7 +139,7 @@ export function Experience() {
       if (event.key === 'Escape') {
         if (npc && focusedNpc === npc) return
         event.preventDefault()
-        if (npc) closeDialogue()
+        if (npc) closeDialogue(false)
         else openMenu()
       } else if (event.code === 'KeyE' && !npc) {
         if (state === 'INTERACTING') {
@@ -137,10 +147,7 @@ export function Experience() {
         } else if (state === 'EXPLORING') {
           const view = getSceneState.current?.()
           const target = view ? findNpcInAim(view.scene, view.camera) : null
-          if (target) {
-            wantsCapture.current = false
-            releasePointerLock(viewport.current?.querySelector('canvas') ?? null)
-          }
+          if (target) releaseCapture()
           setNpc(target)
           dispatch('OPEN_INTERACTION')
         }
@@ -149,7 +156,7 @@ export function Experience() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeDialogue, closeInteraction, focusedNpc, npc, openMenu, playing, state])
+  }, [closeDialogue, closeInteraction, focusedNpc, npc, openMenu, playing, releaseCapture, state])
 
   function start() {
     resumeMusic()
@@ -158,7 +165,7 @@ export function Experience() {
   }
 
   function resume() {
-    if (!musicMuted) resumeMusic()
+    resumeMusic()
     closeInteraction()
     setPaused(false)
     void requestCapture()
@@ -166,16 +173,15 @@ export function Experience() {
 
   function resumeMusic() {
     if (!window.AudioContext) return
-    music.current ??= new TavernAudio()
+    music.current ??= new TavernAudio(volumes)
     music.current.setInside(inside)
     music.current.resume()
   }
 
-  function toggleMusic() {
-    const muted = !musicMuted
-    if (!muted) resumeMusic()
-    music.current?.setMuted(muted)
-    setMusicMuted(muted)
+  function updateVolumes(updated: AudioVolumes) {
+    setVolumes(updated)
+    saveAudioVolumes(updated)
+    music.current?.setVolumes(updated)
   }
 
   function interactWithScene() {
@@ -184,7 +190,9 @@ export function Experience() {
 
   return (
     <main className="experience" data-state={state} data-playing={playing}>
-      <div className="viewport" ref={viewport} tabIndex={-1}>
+      <div className="viewport" ref={viewport} tabIndex={-1} onPointerDown={() => {
+        if (exploring && !document.pointerLockElement) void requestCapture()
+      }}>
         <SceneErrorBoundary>
           <Canvas
             aria-label="Ambiente 3D da taverna"
@@ -221,8 +229,8 @@ export function Experience() {
           onResume={resume}
           onOpenBoard={() => dispatch('OPEN_INTERACTION')}
           onCloseBoard={() => dispatch('CLOSE_INTERACTION')}
-          musicMuted={musicMuted}
-          onToggleMusic={toggleMusic}
+          volumes={volumes}
+          onVolumesChange={updateVolumes}
         />
       ) : state === 'INTERACTING' && (
         npc

@@ -38,6 +38,7 @@ The repository includes the GLB model and both audio tracks. Once the scene load
 | **Esc** | Return to the first dialogue menu or close it if you're already there. Opens the pause menu during exploration. |
 
 The original score, **Luz de Brasa**, starts as you enter the tavern. The accompaniment plays in the background and the ocarina becomes more prominent as you approach Ryu.
+Open **Esc → Áudio** to adjust master and music volume. The browser remembers your settings. Ryu stops playing while you talk to him.
 
 ## Test on another computer
 

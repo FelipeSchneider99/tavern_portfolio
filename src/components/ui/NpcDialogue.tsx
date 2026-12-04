@@ -9,7 +9,7 @@ type Frame = Pick<DialogueTopic, 'lines' | 'topics' | 'farewell'>
 type View = { trail: readonly [Frame, ...Frame[]]; line: number; reveal?: boolean }
 type Choice = { id: string; label: string; explored?: boolean; select: () => void }
 
-export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: () => void }) {
+export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: boolean) => void }) {
   const dialogue = npcDialogues[npc]
   const [progress, setProgress] = useState(() => readDialogueProgress(npc))
   const [fast, setFast] = useState(false)
@@ -46,7 +46,7 @@ export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: () => void 
 
   function escape(complete: boolean) {
     if (view.trail.length === 1 && !hasNextLine && complete) {
-      onClose()
+      onClose(false)
       return
     }
     const [root] = view.trail

@@ -154,6 +154,26 @@ kbd {
   margin-top: 1.35rem;
 }
 
+.audio-settings {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1rem 0;
+}
+
+.audio-settings label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  text-align: left;
+}
+
+.audio-settings input {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: #edb474;
+}
+
 .control-list {
   margin: 1rem 0 1.35rem;
 }

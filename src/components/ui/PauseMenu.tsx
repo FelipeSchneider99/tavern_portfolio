@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { bountyBoard } from '../../data/interactions'
+import type { AudioVolumes } from '../../systems/TavernAudio'
+
+const audioControls = [
+  { id: 'master', label: 'Volume geral' },
+  { id: 'music', label: 'Volume da música' },
+] as const
 
 type Props = {
   showBoard: boolean
@@ -7,14 +13,14 @@ type Props = {
   onResume: () => void
   onOpenBoard: () => void
   onCloseBoard: () => void
-  musicMuted: boolean
-  onToggleMusic: () => void
+  volumes: AudioVolumes
+  onVolumesChange: (volumes: AudioVolumes) => void
 }
 
 export function PauseMenu({
-  showBoard, canOpenBoard, onResume, onOpenBoard, onCloseBoard, musicMuted, onToggleMusic,
+  showBoard, canOpenBoard, onResume, onOpenBoard, onCloseBoard, volumes, onVolumesChange,
 }: Props) {
-  const [showControls, setShowControls] = useState(false)
+  const [section, setSection] = useState<'main' | 'controls' | 'audio'>('main')
   const dialog = useRef<HTMLDialogElement>(null)
   const primaryAction = useRef<HTMLButtonElement>(null)
 
@@ -26,11 +32,11 @@ export function PauseMenu({
 
   useLayoutEffect(() => {
     primaryAction.current?.focus()
-  }, [showBoard, showControls])
+  }, [showBoard, section])
 
   function goBack() {
     if (showBoard) onCloseBoard()
-    else if (showControls) setShowControls(false)
+    else if (section !== 'main') setSection('main')
     else onResume()
   }
 
@@ -58,7 +64,7 @@ export function PauseMenu({
           <p>{bountyBoard.description}</p>
           <button ref={primaryAction} onClick={onCloseBoard}>Voltar ao menu</button>
         </>
-      ) : showControls ? (
+      ) : section === 'controls' ? (
         <>
           <h2 id="pause-title">Controles</h2>
           <dl className="control-list">
@@ -68,16 +74,37 @@ export function PauseMenu({
             <div><dt><kbd>E</kbd></dt><dd>Conversar com o NPC na mira ou abrir o quadro</dd></div>
             <div><dt><kbd>Esc</kbd></dt><dd>Pausar e mostrar o cursor</dd></div>
           </dl>
-          <button ref={primaryAction} onClick={() => setShowControls(false)}>Voltar ao menu</button>
+          <button ref={primaryAction} onClick={() => setSection('main')}>Voltar ao menu</button>
+        </>
+      ) : section === 'audio' ? (
+        <>
+          <h2 id="pause-title">Áudio</h2>
+          <div className="audio-settings">
+            {audioControls.map(({ id, label }) => (
+              <label key={id}>
+                <span>{label}</span>
+                <span aria-hidden="true">{volumes[id]}%</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={volumes[id]}
+                  aria-valuetext={`${volumes[id]}%`}
+                  onChange={(event) => onVolumesChange({ ...volumes, [id]: event.currentTarget.valueAsNumber })}
+                />
+              </label>
+            ))}
+          </div>
+          <button ref={primaryAction} onClick={() => setSection('main')}>Voltar ao menu</button>
         </>
       ) : (
         <>
           <h2 id="pause-title">Jogo pausado</h2>
           <div className="pause-actions">
             <button ref={primaryAction} onClick={onResume}>Continuar</button>
-            <button onClick={() => setShowControls(true)}>Controles</button>
+            <button onClick={() => setSection('controls')}>Controles</button>
             {canOpenBoard && <button onClick={onOpenBoard}>Abrir quadro</button>}
-            <button onClick={onToggleMusic}>{musicMuted ? 'Ativar música' : 'Silenciar música'}</button>
+            <button onClick={() => setSection('audio')}>Áudio</button>
           </div>
         </>
       )}

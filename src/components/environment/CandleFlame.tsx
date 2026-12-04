@@ -11,6 +11,8 @@ const flameProfile = [
   new Vector2(0.012, 0.125),
   new Vector2(0, 0.158),
 ]
+const candleIntensity = 1.45
+const candleReach = 2.05
 
 const vertexShader = `
   varying float height;
@@ -51,7 +53,11 @@ export function CandleFlame({
       flame.current.scale.y = 1 + pulse * 0.14
       flame.current.rotation.z = pulse * 0.11
     }
-    if (light.current) light.current.intensity = 0.8 + pulse * 0.16
+    if (light.current) {
+      const swell = Math.sin(elapsed.current * 4.2 + phase) * 0.82 + pulse * 0.18
+      light.current.intensity = candleIntensity + swell * 0.48
+      light.current.distance = candleReach + swell * 0.36
+    }
   })
 
   return (
@@ -66,8 +72,8 @@ export function CandleFlame({
         ref={light}
         name="Candle light"
         color="#ffad5b"
-        intensity={0.8}
-        distance={1.45}
+        intensity={candleIntensity}
+        distance={candleReach}
         position={[0, 0.12, 0]}
       />
     </group>

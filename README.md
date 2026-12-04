@@ -38,6 +38,7 @@ O modelo GLB e as duas faixas de áudio já fazem parte do projeto. Aguarde **En
 | **Esc** | Durante o diálogo, voltar ao menu inicial ou fechar a conversa se já estiver nele. Durante a exploração, abrir a pausa. |
 
 A trilha original **Luz de Brasa** começa após a entrada. O acompanhamento toca ao fundo e a ocarina fica mais presente conforme você se aproxima de Ryu.
+Em **Esc → Áudio**, ajuste o volume geral e o da música. As preferências ficam salvas neste navegador. Ryu interrompe a ocarina enquanto conversa.
 
 ## Testar em outro computador
 
