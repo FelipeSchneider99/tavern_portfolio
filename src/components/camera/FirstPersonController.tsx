@@ -5,8 +5,8 @@ import { useEffect, useRef } from 'react'
 import { Euler, MathUtils, Vector3 } from 'three'
 import { usePointerLook } from '../../hooks/usePointerLook'
 import { explorationStart } from '../../systems/EntrySequence'
+import { movementKeys } from '../../systems/InteractionSystem'
 
-const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft'])
 const walkSpeed = 2.45
 const sprintMultiplier = 2
 const bodyStart: [number, number, number] = [explorationStart[0], 0.8, explorationStart[2]]
@@ -51,19 +51,22 @@ export function FirstPersonController({ active }: { active: boolean }) {
     function clearKeys() {
       keys.current.clear()
     }
+    function onPointerLockChange() {
+      if (document.pointerLockElement !== gl.domElement) clearKeys()
+    }
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', clearKeys)
-    document.addEventListener('pointerlockchange', clearKeys)
+    document.addEventListener('pointerlockchange', onPointerLockChange)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', clearKeys)
-      document.removeEventListener('pointerlockchange', clearKeys)
+      document.removeEventListener('pointerlockchange', onPointerLockChange)
       clearKeys()
     }
-  }, [active])
+  }, [active, gl])
 
   useBeforePhysicsStep(() => {
     if (!active || !body.current || !collider.current || !controller.current) return

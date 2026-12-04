@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { bountyBoard } from '../../data/interactions'
+import { frameRateOptions } from '../../data/videoSettings'
+import type { FrameRateOption } from '../../data/videoSettings'
 import type { AudioVolumes } from '../../systems/TavernAudio'
 
 const audioControls = [
@@ -15,12 +17,14 @@ type Props = {
   onCloseBoard: () => void
   volumes: AudioVolumes
   onVolumesChange: (volumes: AudioVolumes) => void
+  frameRate: FrameRateOption
+  onFrameRateChange: (option: FrameRateOption) => void
 }
 
 export function PauseMenu({
-  showBoard, canOpenBoard, onResume, onOpenBoard, onCloseBoard, volumes, onVolumesChange,
+  showBoard, canOpenBoard, onResume, onOpenBoard, onCloseBoard, volumes, onVolumesChange, frameRate, onFrameRateChange,
 }: Props) {
-  const [section, setSection] = useState<'main' | 'controls' | 'audio'>('main')
+  const [section, setSection] = useState<'main' | 'controls' | 'audio' | 'video'>('main')
   const dialog = useRef<HTMLDialogElement>(null)
   const primaryAction = useRef<HTMLButtonElement>(null)
 
@@ -97,6 +101,27 @@ export function PauseMenu({
           </div>
           <button ref={primaryAction} onClick={() => setSection('main')}>Voltar ao menu</button>
         </>
+      ) : section === 'video' ? (
+        <>
+          <h2 id="pause-title">Vídeo</h2>
+          <div className="video-settings">
+            <label htmlFor="frame-rate">Limite de FPS em movimento</label>
+            <select
+              id="frame-rate"
+              value={frameRate.active}
+              aria-describedby="idle-frame-rate"
+              onChange={(event) => {
+                const selectedRate = Number(event.currentTarget.value)
+                const option = frameRateOptions.find(({ active }) => active === selectedRate)
+                if (option) onFrameRateChange(option)
+              }}
+            >
+              {frameRateOptions.map(({ active }) => <option key={active} value={active}>{active} FPS</option>)}
+            </select>
+            <small id="idle-frame-rate" aria-live="polite">{frameRate.idle} FPS parado ou em diálogo</small>
+          </div>
+          <button ref={primaryAction} onClick={() => setSection('main')}>Voltar ao menu</button>
+        </>
       ) : (
         <>
           <h2 id="pause-title">Jogo pausado</h2>
@@ -105,6 +130,7 @@ export function PauseMenu({
             <button onClick={() => setSection('controls')}>Controles</button>
             {canOpenBoard && <button onClick={onOpenBoard}>Abrir quadro</button>}
             <button onClick={() => setSection('audio')}>Áudio</button>
+            <button onClick={() => setSection('video')}>Vídeo</button>
           </div>
         </>
       )}

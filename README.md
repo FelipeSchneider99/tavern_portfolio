@@ -105,7 +105,9 @@ A mesma câmera atravessa o vão na sequência animada e passa ao controle de pr
 
 - O [renderizador pixelado](src/components/environment/PixelatedRenderer.tsx) desenha a cena a 30% da resolução da janela e amplia a imagem com filtro Nearest. A máscara alfa dilatada forma o contorno das silhuetas. A interface mantém a resolução normal.
 - Os mapas de sombra são atualizados no carregamento e durante a abertura da porta. A mira usa volumes de interação calculados ao carregar o GLB e verifica se o cenário bloqueia o personagem.
-- O desenvolvimento usa o GLB original para facilitar a revisão das exportações do Blender. O build simplifica as malhas densas de cabelo e pelagem, comprime a geometria com Meshopt e codifica as texturas em WebP sem perda. A cópia otimizada fica em `dist/`.
+- O servidor de desenvolvimento gera e reutiliza a versão otimizada até o GLB ser atualizado. O arquivo em `public/` continua sendo o original do Blender. A otimização simplifica cabelo e pelagem, comprime a geometria com Meshopt e codifica as texturas em WebP sem perda. A build grava a versão otimizada em `dist/`.
+- Em **Esc → Vídeo**, escolha o limite de FPS em movimento. Os pares para movimento e repouso ou diálogo são **30/15 (padrão)**, **60/30**, **120/60** e **144/60**. A escolha fica salva no navegador. O FPS real depende do hardware e da taxa de atualização da tela.
+- A tela inicial e a pausa redesenham a cena quando necessário. A renderização e o áudio são suspensos em abas ocultas.
 - O preview entrega a variante Brotli quando o navegador aceita. A build funciona em hospedagem estática com o GLB otimizado. Para usar também a cópia `.glb.br`, configure a URL original para negociar a variante com `Content-Encoding: br` e `Vary: Accept-Encoding`.
 
 </details>

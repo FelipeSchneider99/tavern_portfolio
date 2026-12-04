@@ -7,10 +7,11 @@ type Props = {
   ready: boolean
   showReticle: boolean
   aimedNpc: NpcId | null
+  captureNeedsGesture: boolean
   onStart: () => void
 }
 
-export function ExperienceHud({ state, ready, showReticle, aimedNpc, onStart }: Props) {
+export function ExperienceHud({ state, ready, showReticle, aimedNpc, captureNeedsGesture, onStart }: Props) {
   return (
     <div className="overlay">
       {state === 'LANDING' && (
@@ -27,7 +28,12 @@ export function ExperienceHud({ state, ready, showReticle, aimedNpc, onStart }: 
       {state === 'DOOR_OPENING' && <p className="sequence" role="status">Abrindo a porta…</p>}
       {state === 'ENTERING' && <p className="sequence" role="status">Entrando na taverna…</p>}
       {showReticle && <div className="reticle" aria-hidden="true" />}
-      {showReticle && aimedNpc && (
+      {showReticle && captureNeedsGesture && (
+        <p className="npc-interaction-prompt" role="status">
+          Mova-se com WASD ou clique na cena para capturar o mouse.
+        </p>
+      )}
+      {showReticle && !captureNeedsGesture && aimedNpc && (
         <p className="npc-interaction-prompt" role="status">
           <kbd>[ E ]</kbd> Interagir com {npcDialogues[aimedNpc].name}
         </p>

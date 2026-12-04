@@ -105,7 +105,9 @@ The first-person controls take over the same camera after the animated entrance.
 
 - The [pixelated renderer](src/components/environment/PixelatedRenderer.tsx) draws the scene at 30% of the window size and upscales it with nearest-neighbor filtering. An expanded alpha mask outlines silhouettes. The interface stays at full resolution.
 - Shadow maps update when the scene loads and while the door opens. The interaction system calculates character hit volumes as the GLB loads and checks whether the scene blocks the player's view.
-- Development uses the original GLB so you can review Blender exports. The production build simplifies dense hair and fur meshes, compresses geometry with Meshopt, and encodes textures as lossless WebP. The optimized copy goes into `dist/`.
+- The development server generates and caches an optimized model until the GLB changes. The file in `public/` remains the original Blender export. Optimization simplifies hair and fur, compresses geometry with Meshopt, and encodes textures as lossless WebP. The build writes the optimized model to `dist/`.
+- Open **Esc → Vídeo** to choose the active frame rate limit. The active and idle or dialogue pairs are **30/15 (default)**, **60/30**, **120/60**, and **144/60**. The browser remembers your choice. Actual FPS depends on the hardware and display refresh rate.
+- The landing and pause screens redraw on demand. Rendering and audio suspend in hidden tabs.
 - Vite preview serves the Brotli variant when the browser supports it. Static hosts can serve the optimized GLB directly. To also use the `.glb.br` file, configure the original URL to negotiate the variant with `Content-Encoding: br` and `Vary: Accept-Encoding`.
 
 </details>

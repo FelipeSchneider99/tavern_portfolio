@@ -67,6 +67,11 @@ export class TavernAudio {
     void this.loadTracks()
   }
 
+  setPageVisible(visible: boolean) {
+    if (visible) this.resume()
+    else void this.context.suspend().catch(() => {})
+  }
+
   private async loadTracks() {
     try {
       this.buffers = await Promise.all(tracks.map(async (file) => {
