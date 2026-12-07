@@ -1,14 +1,18 @@
 import { useGLTF } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { CapsuleCollider, RigidBody } from '@react-three/rapier'
+import { CapsuleCollider, CuboidCollider, RigidBody } from '@react-three/rapier'
 import { useEffect, useMemo } from 'react'
-import { Box3, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
+import { Box3, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
 import type { Mesh, Object3D, Vector3Tuple } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { getNpcId } from '../../data/npcDialogues'
-import { tavernEntranceX, tavernFrontDepth, tavernModelUrl } from '../../data/tavernModel'
+import { tavernBayGlazing, tavernDoorNodes, tavernEntranceX, tavernFrontDepth, tavernModelUrl, tavernWindows } from '../../data/tavernModel'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
+import type { ExperienceEvent, ExperienceState } from '../../types/experience'
+import { Door } from '../objects/Door'
+import type { DoorLeaf } from '../objects/Door'
 import { CandleFlame } from './CandleFlame'
+import { WindowGlazing, windowOpacity, windowTint } from './WindowGlazing'
 
 const position: Vector3Tuple = [tavernEntranceX, 0, -tavernFrontDepth]
 const rotation: Vector3Tuple = [0, Math.PI, 0]
@@ -52,17 +56,50 @@ function detachNode(model: Object3D, node: Object3D) {
   return node.removeFromParent()
 }
 
-export function TavernInterior({ onInteract }: { onInteract: () => void }) {
+function detachDoor(model: Object3D, leaf?: Object3D, detail?: Object3D): DoorLeaf | null {
+  // Blender can join the leaf and the trim under the trim object's name.
+  const door = leaf ?? detail
+  if (!door) return null
+  const bounds = new Box3().setFromObject(door, true)
+  if (bounds.isEmpty()) return null
+  const center = bounds.getCenter(new Vector3())
+  // Model-space +X becomes the left side of the doorway as seen from outside.
+  const pivot = new Vector3(bounds.max.x, bounds.min.y, center.z)
+  const parts = leaf && detail ? [leaf, detail] : [door]
+  for (const part of parts) detachNode(model, part).position.sub(pivot)
+  return {
+    parts,
+    pivot: pivot.toArray(),
+    colliderCenter: center.sub(pivot).toArray(),
+    colliderHalfExtents: bounds.getSize(new Vector3()).multiplyScalar(0.5).toArray(),
+  }
+}
+
+export function TavernInterior({ onInteract, state, dispatch }: {
+  onInteract: () => void
+  state: ExperienceState
+  dispatch: (event: ExperienceEvent) => void
+}) {
   const { scene } = useGLTF(tavernModelUrl)
   const reducedMotion = useReducedMotion()
-  const { model, characters, candles, floorMaterial } = useMemo(() => {
+  const { model, characters, candles, scenery, windows, floorMaterial, bayMaterial, door } = useMemo(() => {
     const instance = clone(scene)
     // Ignore an authored reference plane without removing the actual floor primitive.
     instance.children.find((node) => node.userData.name === 'Plane')?.removeFromParent()
     const npcs: Object3D[] = []
+    const bottles: Mesh[] = []
     let floorMaterial: MeshStandardMaterial | undefined
+    let bayMaterial: MeshBasicMaterial | undefined
+    const byName = new Map<string, Object3D>()
+    instance.traverse((node) => byName.set(node.userData.name ?? node.name, node))
+    const windows = tavernWindows.filter(({ node }) => byName.has(node))
+    windows.forEach(({ node, shutter }) => {
+      if (shutter) byName.get(node)?.removeFromParent()
+    })
+
     instance.traverse((object) => {
-      const npcId = getNpcId(object.userData.name ?? object.name)
+      const name = object.userData.name ?? object.name
+      const npcId = getNpcId(name)
       if (npcId) {
         object.userData.npcId = npcId
         npcs.push(object)
@@ -71,6 +108,17 @@ export function TavernInterior({ onInteract }: { onInteract: () => void }) {
       if (!mesh.isMesh) return
       mesh.castShadow = true
       mesh.receiveShadow = true
+      if (name === tavernBayGlazing) {
+        bayMaterial = new MeshBasicMaterial({
+          side: DoubleSide, color: windowTint, transparent: true, opacity: windowOpacity, depthWrite: false,
+        })
+        mesh.material = bayMaterial
+        mesh.castShadow = false
+      }
+      if (!Array.isArray(mesh.material) && /^Bottle_[123]$/.test(mesh.material.name)) {
+        mesh.castShadow = false
+        bottles.push(mesh)
+      }
       if (mesh.material instanceof MeshBasicMaterial && mesh.material.name === 'Floor') {
         const source = mesh.material
         floorMaterial ??= new MeshStandardMaterial({
@@ -100,10 +148,22 @@ export function TavernInterior({ onInteract }: { onInteract: () => void }) {
         },
       }
     })
-    return { model: instance, characters, candles: getCandlePositions(instance), floorMaterial }
+    return {
+      model: instance,
+      characters,
+      candles: getCandlePositions(instance),
+      door: detachDoor(instance, byName.get(tavernDoorNodes.leaf), byName.get(tavernDoorNodes.detail)),
+      scenery: bottles.map((bottle) => detachNode(instance, bottle)),
+      windows,
+      floorMaterial,
+      bayMaterial,
+    }
   }, [scene])
 
-  useEffect(() => () => floorMaterial?.dispose(), [floorMaterial])
+  useEffect(() => () => {
+    floorMaterial?.dispose()
+    bayMaterial?.dispose()
+  }, [floorMaterial, bayMaterial])
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
     let hit: Object3D | null = event.intersections[0]?.object ?? null
@@ -121,6 +181,9 @@ export function TavernInterior({ onInteract }: { onInteract: () => void }) {
     <group position={position} rotation={rotation}>
       <RigidBody type="fixed" colliders="trimesh">
         <primitive object={model} onClick={handleClick} />
+        {windows.map(({ node, at, width, height, yaw }) => (
+          <CuboidCollider key={node} args={[width / 2, height / 2, 0.05]} position={at} rotation={[0, yaw, 0]} />
+        ))}
         {characters.map(({ npc, collider }) => collider && (
           <CapsuleCollider
             key={npc.uuid}
@@ -129,6 +192,9 @@ export function TavernInterior({ onInteract }: { onInteract: () => void }) {
           />
         ))}
       </RigidBody>
+      <Door leaf={door} state={state} dispatch={dispatch} />
+      <WindowGlazing windows={windows} />
+      {scenery.map((item) => <primitive key={item.uuid} object={item} />)}
       {characters.map(({ npc }) => <primitive key={npc.uuid} object={npc} />)}
       {candles.map(({ key, position }, index) => (
         <CandleFlame key={key} position={position} phase={index * 1.7} animated={!reducedMotion} />

@@ -20,7 +20,7 @@ export function FrameBudget({ fps, idleFps, sceneReady }: {
 
     function draw(now: number) {
       if (document.hidden) return
-      if (now >= nextDraw - 0.75) {
+      if (lastDraw === undefined || now >= nextDraw - 0.75) {
         const delta = lastDraw === undefined ? 1 / 60 : Math.min((now - lastDraw) / 1000, 0.1)
         const { advance, clock } = get()
         lastDraw = now

@@ -1,63 +1,41 @@
 import { CuboidCollider, RigidBody, useBeforePhysicsStep } from '@react-three/rapier'
 import type { RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useRef } from 'react'
-import { Shape } from 'three'
-import type { Group, Vector3Tuple } from 'three'
-import { tavernDoorway } from '../../data/tavernModel'
+import { Quaternion } from 'three'
+import type { Group, Object3D, Vector3Tuple } from 'three'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { openDoor } from '../../systems/DoorController'
 import type { ExperienceEvent, ExperienceState } from '../../types/experience'
-import { Block } from '../environment/Block'
 
-const edgeClearance = 0.015
-const hingeX = -tavernDoorway.width / 2 + edgeClearance
-const leafWidth = tavernDoorway.width - 2 * edgeClearance
-const plankWidth = leafWidth / 6
-const extrusion = { depth: 0.095, bevelEnabled: false }
-const hingePosition: Vector3Tuple = [hingeX, edgeClearance, -0.05]
-
-function archHeight(x: number) {
-  const arch = tavernDoorway.arch
-  const right = arch.findIndex(([pointX]) => pointX >= x)
-  const [leftX, leftY] = arch[right - 1]
-  const [rightX, rightY] = arch[right]
-  return leftY + (rightY - leftY) * (x - leftX) / (rightX - leftX) - 2 * edgeClearance
+export type DoorLeaf = {
+  parts: Object3D[]
+  pivot: Vector3Tuple
+  colliderCenter: Vector3Tuple
+  colliderHalfExtents: Vector3Tuple
 }
 
-const planks = Array.from({ length: 6 }, (_, index) => {
-  const left = index * plankWidth + 0.003
-  const right = (index + 1) * plankWidth - 0.003
-  const shape = new Shape()
-  shape.moveTo(left, 0)
-  shape.lineTo(right, 0)
-  shape.lineTo(right, archHeight(hingeX + right))
-  for (const [x, y] of [...tavernDoorway.arch].reverse()) {
-    if (x > hingeX + left && x < hingeX + right) shape.lineTo(x - hingeX, y - 2 * edgeClearance)
-  }
-  shape.lineTo(left, archHeight(hingeX + left))
-  shape.closePath()
-  return shape
-})
-
-const leafCollisionHeight = Math.min(archHeight(hingeX), archHeight(hingeX + leafWidth)) / 2
-
-export function Door({
-  state,
-  dispatch,
-}: {
+export function Door({ leaf, state, dispatch }: {
+  leaf: DoorLeaf | null
   state: ExperienceState
   dispatch: (event: ExperienceEvent) => void
 }) {
   const hinge = useRef<Group>(null)
   const body = useRef<RapierRigidBody>(null)
+  const rotation = useRef(new Quaternion())
   const reducedMotion = useReducedMotion()
 
   useBeforePhysicsStep(() => {
-    if (hinge.current) body.current?.setNextKinematicRotation(hinge.current.quaternion)
+    if (hinge.current && body.current) {
+      body.current.setNextKinematicRotation(hinge.current.getWorldQuaternion(rotation.current))
+    }
   })
 
   useEffect(() => {
-    if (state !== 'DOOR_OPENING' || !hinge.current) return
+    if (state !== 'DOOR_OPENING') return
+    if (!hinge.current) {
+      dispatch('DOOR_OPENED')
+      return
+    }
 
     const tween = openDoor(hinge.current.rotation, reducedMotion ? 0 : 1.15, () => {
       dispatch('DOOR_OPENED')
@@ -65,27 +43,14 @@ export function Door({
     return () => { tween.kill() }
   }, [dispatch, reducedMotion, state])
 
+  if (!leaf) return null
   return (
-    <group position={hingePosition}>
+    <group position={leaf.pivot}>
       <RigidBody ref={body} type="kinematicPosition" colliders={false}>
-        <CuboidCollider
-          args={[leafWidth / 2, leafCollisionHeight, extrusion.depth / 2]}
-          position={[leafWidth / 2, leafCollisionHeight, extrusion.depth / 2]}
-        />
+        <CuboidCollider args={leaf.colliderHalfExtents} position={leaf.colliderCenter} />
       </RigidBody>
-      <group ref={hinge}>
-        {planks.map((shape, index) => (
-          <mesh key={shape.uuid} castShadow receiveShadow>
-            <extrudeGeometry args={[shape, extrusion]} />
-            <meshStandardMaterial color={index % 2 ? '#392119' : '#512c1e'} roughness={0.86} />
-          </mesh>
-        ))}
-        <Block at={[leafWidth / 2, 0.47, 0.107]} size={[leafWidth - 0.07, 0.15, 0.04]} color="#291b1a" />
-        <Block at={[leafWidth / 2, 2.42, 0.107]} size={[leafWidth - 0.07, 0.15, 0.04]} color="#291b1a" />
-        <mesh position={[leafWidth * 0.81, 1.33, 0.15]} rotation={[0, 0, Math.PI / 4]}>
-          <torusGeometry args={[0.063, 0.012, 6, 12]} />
-          <meshStandardMaterial color="#dfa766" roughness={0.4} metalness={0.65} />
-        </mesh>
+      <group ref={hinge} name="Tavern door hinge">
+        {leaf.parts.map((part) => <primitive key={part.uuid} object={part} />)}
       </group>
     </group>
   )

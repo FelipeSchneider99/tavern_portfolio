@@ -21,7 +21,7 @@ import { readFrameRate, saveFrameRate } from '../data/videoSettings'
 import type { FrameRateOption } from '../data/videoSettings'
 import { LandingScene } from '../scenes/LandingScene'
 import { TavernScene } from '../scenes/TavernScene'
-import { initialPosition, initialRotation } from '../systems/EntrySequence'
+import { tavernFieldOfView } from '../systems/EntrySequence'
 import { experienceReducer } from '../systems/ExperienceManager'
 import { movementKeys, releasePointerLock } from '../systems/InteractionSystem'
 import { findNpcInAim, prepareNpcAim } from '../systems/NpcInteraction'
@@ -242,7 +242,7 @@ export function Experience() {
             onCreated={({ get }) => { getSceneState.current = get }}
             fallback={<p className="scene-unavailable">A cena requer um navegador com WebGL 2.</p>}
           >
-            <PerspectiveCamera makeDefault position={initialPosition} rotation={initialRotation} fov={58} near={0.08} far={45} />
+            <PerspectiveCamera makeDefault fov={tavernFieldOfView} near={0.08} far={200} />
             <CinematicCamera state={state} dispatch={dispatch} />
             <NpcFocusCamera target={npc} onFocused={setFocusedNpc} />
             <FrameBudget fps={sceneFps} idleFps={exploring ? frameRate.idle : undefined} sceneReady={ready} />
@@ -250,8 +250,8 @@ export function Experience() {
             <PixelatedRenderer sceneReady={ready} doorMoving={state === 'DOOR_OPENING'} />
             <Suspense fallback={null}>
               <Physics gravity={[0, -9.81, 0]} updatePriority={-1} paused={paused || state === 'INTERACTING'}>
-                <LandingScene state={state} dispatch={dispatch} />
-                <TavernScene onInteract={interactWithScene} />
+                <LandingScene state={state} />
+                <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} />
                 <FirstPersonController active={exploring} />
                 <TavernSound audio={music} />
                 {exploring && <NpcAimObserver onAim={setAimedNpc} />}

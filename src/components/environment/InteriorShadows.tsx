@@ -1,11 +1,10 @@
 import { useMemo } from 'react'
 import { Object3D } from 'three'
-import { tavernEntranceX, tavernFrontDepth } from '../../data/tavernModel'
 
 export function InteriorShadows() {
   const target = useMemo(() => {
     const center = new Object3D()
-    center.position.set(tavernEntranceX, 0, -tavernFrontDepth)
+    center.position.set(-4.5, 0, -9.3)
     return center
   }, [])
 
@@ -15,17 +14,17 @@ export function InteriorShadows() {
       <directionalLight
         name="Interior shadows"
         target={target}
-        position={[tavernEntranceX + 1.2, 4.2, -tavernFrontDepth - 0.85]}
+        position={[-4.1, 4.2, -7.8]}
         color="#fff1dc"
-        intensity={1.85}
+        intensity={1.4}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
+        shadow-camera-left={-14.5}
+        shadow-camera-right={14.5}
+        shadow-camera-top={14}
+        shadow-camera-bottom={-14}
         shadow-camera-near={0.2}
-        shadow-camera-far={17}
+        shadow-camera-far={14}
         shadow-normalBias={0.025}
       />
     </>

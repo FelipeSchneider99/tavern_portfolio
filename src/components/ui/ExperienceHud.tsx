@@ -25,6 +25,7 @@ export function ExperienceHud({ state, ready, showReticle, aimedNpc, captureNeed
           </div>
         </>
       )}
+      {state === 'APPROACHING' && <p className="sequence" role="status">Aproximando-se da taverna…</p>}
       {state === 'DOOR_OPENING' && <p className="sequence" role="status">Abrindo a porta…</p>}
       {state === 'ENTERING' && <p className="sequence" role="status">Entrando na taverna…</p>}
       {showReticle && <div className="reticle" aria-hidden="true" />}

@@ -1,10 +1,21 @@
+import { readFile } from 'node:fs/promises'
 import { NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
+import type { Texture } from '@gltf-transform/core'
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions'
 import { reorder, simplifyPrimitive, textureCompress, weldPrimitive } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
 
 const characterNames = new Set(['Ryu', 'Varis', 'Felipe'])
+const floorboards = new URL('./textures/floorboards.webp', import.meta.url)
+const doorMaterialName = 'Material.007'
+const fallbackTextures = new Map([
+  ['Floor', floorboards],
+  ['Material.010', new URL('./textures/plaster.webp', import.meta.url)],
+  ['Material.006', new URL('./textures/crate.webp', import.meta.url)],
+  ['Material.004', new URL('./textures/stone.webp', import.meta.url)],
+  [doorMaterialName, floorboards],
+])
 
 export async function optimizeTavern(source: Uint8Array) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready])
@@ -14,6 +25,26 @@ export async function optimizeTavern(source: Uint8Array) {
     'meshopt.encoder': MeshoptEncoder,
   })
   const document = await io.readBinary(source)
+  const loadedTextures = new Map<URL, Texture>()
+  for (const material of document.getRoot().listMaterials()) {
+    const name = material.getName()
+    const path = fallbackTextures.get(name)
+    if (!path || material.getBaseColorTexture()) continue
+
+    let texture = loadedTextures.get(path)
+    if (!texture) {
+      texture = document.createTexture(name)
+        .setImage(await readFile(path))
+        .setMimeType('image/webp')
+      loadedTextures.set(path, texture)
+    }
+    // A textureless export falls back to fully metallic, which darkens wood and masonry indoors.
+    material.setBaseColorTexture(texture).setMetallicFactor(0)
+    if (name === doorMaterialName) material.setBaseColorFactor([0.76, 0.68, 0.54, 1])
+    material.getBaseColorTextureInfo()?.setMagFilter(9729).setMinFilter(9987)
+  }
+  if (loadedTextures.size) document.createExtension(EXTTextureWebP).setRequired(true)
+
   const detailedMeshes = new Set(
     document.getRoot().listNodes()
       .filter((node) => characterNames.has(node.getName()))
