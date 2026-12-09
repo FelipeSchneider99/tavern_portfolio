@@ -1,3 +1,6 @@
+import type { CatVoice } from '../data/tavernModel'
+import { createCatSound } from './CatSounds'
+
 type Position = { x: number; y: number; z: number }
 export type AudioVolumes = { master: number; music: number }
 
@@ -47,6 +50,8 @@ export class TavernAudio {
   private hasEmitter = false
   private ryuPlaying = true
   private paperNoise?: AudioBuffer
+  private readonly catSounds = new Map<CatVoice, AudioBuffer>()
+  private catVoice?: { source: AudioBufferSourceNode; gain: GainNode }
 
   constructor(private volumes: AudioVolumes = defaultVolumes) {
     this.master.gain.value = 0.55 * volumes.master / 100
@@ -151,6 +156,37 @@ export class TavernAudio {
     source.start(now)
   }
 
+  playCat(voice: CatVoice) {
+    if (this.context.state === 'closed') return
+    if (this.context.state !== 'running') this.resume()
+
+    let buffer = this.catSounds.get(voice)
+    if (!buffer) {
+      buffer = createCatSound(this.context, voice)
+      this.catSounds.set(voice, buffer)
+    }
+
+    const now = this.context.currentTime
+    if (this.catVoice) {
+      const previous = this.catVoice
+      previous.gain.gain.setValueAtTime(1, now)
+      previous.gain.gain.linearRampToValueAtTime(0, now + 0.015)
+      previous.source.stop(now + 0.015)
+    }
+
+    const source = this.context.createBufferSource()
+    const gain = this.context.createGain()
+    source.buffer = buffer
+    source.connect(gain).connect(this.master)
+    this.catVoice = { source, gain }
+    source.onended = () => {
+      source.disconnect()
+      gain.disconnect()
+      if (this.catVoice?.source === source) this.catVoice = undefined
+    }
+    source.start(now)
+  }
+
   private updateMusicVolume() {
     this.fadeGain(this.music, this.inside ? this.volumes.music / 100 : 0)
   }
@@ -170,15 +206,21 @@ export class TavernAudio {
     const listener = this.context.listener
     const now = this.context.currentTime
     const update = (param: AudioParam, value: number) => param.setTargetAtTime(value, now, 0.035)
-    update(listener.positionX, position.x)
-    update(listener.positionY, position.y)
-    update(listener.positionZ, position.z)
-    update(listener.forwardX, forward.x)
-    update(listener.forwardY, forward.y)
-    update(listener.forwardZ, forward.z)
-    update(listener.upX, up.x)
-    update(listener.upY, up.y)
-    update(listener.upZ, up.z)
+    if (listener.positionX && listener.forwardX && listener.upX) {
+      update(listener.positionX, position.x)
+      update(listener.positionY, position.y)
+      update(listener.positionZ, position.z)
+      update(listener.forwardX, forward.x)
+      update(listener.forwardY, forward.y)
+      update(listener.forwardZ, forward.z)
+      update(listener.upX, up.x)
+      update(listener.upY, up.y)
+      update(listener.upZ, up.z)
+    } else {
+      // Firefox exposes the listener's position and orientation through these methods.
+      listener.setPosition(position.x, position.y, position.z)
+      listener.setOrientation(forward.x, forward.y, forward.z, up.x, up.y, up.z)
+    }
 
     if (emitter) {
       update(this.spatial.positionX, emitter.x)

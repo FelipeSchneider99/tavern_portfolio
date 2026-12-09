@@ -11,11 +11,12 @@ export const tavernDoorway = {
 }
 
 export const tavernDoorNodes = { leaf: 'Plane.054', detail: 'Plane.055', material: 'Material.007' }
-export type CatSound = 'miau' | 'prrrrr'
-export const tavernCats = new Map<string, CatSound>([
-  ['Tofu', 'miau'],
-  ['Gatao', 'miau'],
-  ['Shoyu', 'prrrrr'],
+export type CatThoughtText = 'miau' | 'prrrrr'
+export type CatVoice = 'tofu-meow' | 'gatao-meow' | 'purr'
+export const tavernCats = new Map<string, { thought: CatThoughtText; voice: CatVoice }>([
+  ['Tofu', { thought: 'miau', voice: 'tofu-meow' }],
+  ['Gatao', { thought: 'miau', voice: 'gatao-meow' }],
+  ['Shoyu', { thought: 'prrrrr', voice: 'purr' }],
 ])
 export const tavernDoorStopZ = 2.8
 

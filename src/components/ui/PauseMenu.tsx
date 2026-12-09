@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { bountyBoard } from '../../data/interactions'
 import { frameRateOptions } from '../../data/videoSettings'
 import type { FrameRateOption } from '../../data/videoSettings'
 import type { AudioVolumes } from '../../systems/TavernAudio'
@@ -10,11 +9,7 @@ const audioControls = [
 ] as const
 
 type Props = {
-  showBoard: boolean
-  canOpenBoard: boolean
-  onResume: () => void
-  onOpenBoard: () => void
-  onCloseBoard: () => void
+  onResume: (source: 'button' | 'escape') => void
   volumes: AudioVolumes
   onVolumesChange: (volumes: AudioVolumes) => void
   frameRate: FrameRateOption
@@ -22,7 +17,7 @@ type Props = {
 }
 
 export function PauseMenu({
-  showBoard, canOpenBoard, onResume, onOpenBoard, onCloseBoard, volumes, onVolumesChange, frameRate, onFrameRateChange,
+  onResume, volumes, onVolumesChange, frameRate, onFrameRateChange,
 }: Props) {
   const [section, setSection] = useState<'main' | 'controls' | 'audio' | 'video'>('main')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -36,12 +31,11 @@ export function PauseMenu({
 
   useLayoutEffect(() => {
     primaryAction.current?.focus()
-  }, [showBoard, section])
+  }, [section])
 
   function goBack() {
-    if (showBoard) onCloseBoard()
-    else if (section !== 'main') setSection('main')
-    else onResume()
+    if (section !== 'main') setSection('main')
+    else onResume('escape')
   }
 
   return (
@@ -59,24 +53,18 @@ export function PauseMenu({
         goBack()
       }}
       onClose={(event) => {
-        if (!event.currentTarget.open) onResume()
+        if (!event.currentTarget.open) onResume('button')
       }}
     >
-      {showBoard ? (
-        <>
-          <h2 id="pause-title">{bountyBoard.title}</h2>
-          <p>{bountyBoard.description}</p>
-          <button ref={primaryAction} onClick={onCloseBoard}>Voltar ao menu</button>
-        </>
-      ) : section === 'controls' ? (
+      {section === 'controls' ? (
         <>
           <h2 id="pause-title">Controles</h2>
           <dl className="control-list">
             <div><dt><kbd>W A S D</kbd></dt><dd>Caminhar</dd></div>
             <div><dt><kbd>Shift esquerdo</kbd></dt><dd>Segurar enquanto se move para correr a 2×</dd></div>
             <div><dt>Mouse <span aria-hidden="true">/</span> <kbd>← →</kbd></dt><dd>Olhar ao redor</dd></div>
-            <div><dt><kbd>E</kbd></dt><dd>Conversar com o NPC na mira ou abrir o quadro</dd></div>
-            <div><dt><kbd>Esc</kbd></dt><dd>Pausar e mostrar o cursor</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd>Interagir com o NPC, gato ou pergaminho na mira ou fechar a porta aberta</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Pausar, retomar ou voltar ao menu anterior</dd></div>
           </dl>
           <button ref={primaryAction} onClick={() => setSection('main')}>Voltar ao menu</button>
         </>
@@ -126,9 +114,8 @@ export function PauseMenu({
         <>
           <h2 id="pause-title">Jogo pausado</h2>
           <div className="pause-actions">
-            <button ref={primaryAction} onClick={onResume}>Continuar</button>
+            <button ref={primaryAction} onClick={() => onResume('button')}>Continuar</button>
             <button onClick={() => setSection('controls')}>Controles</button>
-            {canOpenBoard && <button onClick={onOpenBoard}>Abrir quadro</button>}
             <button onClick={() => setSection('audio')}>Áudio</button>
             <button onClick={() => setSection('video')}>Vídeo</button>
           </div>

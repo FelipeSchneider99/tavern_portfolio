@@ -20,7 +20,8 @@ const skyFragment = `
   void main() {
     vec3 ray = normalize(direction);
     vec3 sky = mix(horizon, zenith, smoothstep(0.015, 0.65, ray.y));
-    float glow = pow(max(dot(ray, normalize(vec3(0.65, 0.11, -0.75))), 5.0);
+    float sunAlignment = dot(ray, normalize(vec3(0.65, 0.11, -0.75)));
+    float glow = pow(max(sunAlignment, 0.0), 5.0);
     sky = mix(sky, twilight, glow * exp(-max(ray.y, 0.0) * 4.5) * 0.75);
     gl_FragColor = vec4(sky, 1.0);
   }
@@ -73,7 +74,6 @@ export function Lighting() {
         shadow-camera-far={76}
         shadow-normalBias={0.025}
       />
-      <pointLight position={[0, 2.65, 0.12]} color="#ffb56d" intensity={16} distance={5} />
     </>
   )
 }

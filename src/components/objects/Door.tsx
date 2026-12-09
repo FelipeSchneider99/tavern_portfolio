@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Quaternion } from 'three'
 import type { Group, Object3D, Vector3Tuple } from 'three'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
-import { openDoor } from '../../systems/DoorController'
+import { rotateDoor } from '../../systems/DoorController'
 import type { ExperienceEvent, ExperienceState } from '../../types/experience'
 
 export type DoorLeaf = {
@@ -14,15 +14,18 @@ export type DoorLeaf = {
   colliderHalfExtents: Vector3Tuple
 }
 
-export function Door({ leaf, state, dispatch }: {
+export function Door({ leaf, state, dispatch, closing, onClosed }: {
   leaf: DoorLeaf | null
   state: ExperienceState
   dispatch: (event: ExperienceEvent) => void
+  closing: boolean
+  onClosed: () => void
 }) {
   const hinge = useRef<Group>(null)
   const body = useRef<RapierRigidBody>(null)
   const rotation = useRef(new Quaternion())
   const reducedMotion = useReducedMotion()
+  const opening = state === 'DOOR_OPENING'
 
   useBeforePhysicsStep(() => {
     if (hinge.current && body.current) {
@@ -31,17 +34,16 @@ export function Door({ leaf, state, dispatch }: {
   })
 
   useEffect(() => {
-    if (state !== 'DOOR_OPENING') return
+    if (!opening && !closing) return
+    const onComplete = opening ? () => dispatch('DOOR_OPENED') : onClosed
     if (!hinge.current) {
-      dispatch('DOOR_OPENED')
+      onComplete()
       return
     }
 
-    const tween = openDoor(hinge.current.rotation, reducedMotion ? 0 : 1.15, () => {
-      dispatch('DOOR_OPENED')
-    })
+    const tween = rotateDoor(hinge.current.rotation, opening ? Math.PI / 2 : 0, reducedMotion ? 0 : 1.15, onComplete)
     return () => { tween.kill() }
-  }, [dispatch, reducedMotion, state])
+  }, [closing, dispatch, onClosed, opening, reducedMotion])
 
   if (!leaf) return null
   return (
@@ -49,7 +51,7 @@ export function Door({ leaf, state, dispatch }: {
       <RigidBody ref={body} type="kinematicPosition" colliders={false}>
         <CuboidCollider args={leaf.colliderHalfExtents} position={leaf.colliderCenter} />
       </RigidBody>
-      <group ref={hinge} name="Tavern door hinge">
+      <group ref={hinge} name="Tavern door hinge" userData={{ interactionDoor: true }}>
         {leaf.parts.map((part) => <primitive key={part.uuid} object={part} />)}
       </group>
     </group>

@@ -13,7 +13,7 @@ The project is in development. The experience starts at eye level outside the ta
 ## Inside the tavern
 
 - Talk to Felipe, the owner, about the tavern, his adventures, work experience, studies, and plans. Felipe, Varis, and Ryu each remember the topics you've explored in this browser. Grayed-out options remain selectable.
-- Aim at Tofu, Gatao, or Shoyu and press **E**. Tofu and Gatao respond with “miau,” and Shoyu with “prrrrr,” in pixelated thought bubbles.
+- Aim at Tofu, Gatao, or Shoyu and press **E**. Tofu has a short, high-pitched meow, Gatao has a longer, deeper meow, and Shoyu purrs. All three show pixelated thought bubbles. The 8-bit sounds follow the master volume.
 - Open one of the four parchments on the quest board. The page unfolds with a paper rustle and opens blank, ready for project content.
 - See the village through the windows and explore the hall with textured tables, candles, and a fireplace with 3D flames, glowing embers, sparks, and flickering light.
 
@@ -39,10 +39,10 @@ The repository includes the GLB model and both audio tracks. Once the scene load
 | **W A S D** | Walk |
 | **Left Shift** + movement | Sprint at 2× walking speed while holding the key |
 | **Mouse** or **← →** | Look around. The camera follows mouse movement without dragging. |
-| **E** | Interact with the NPC, cat, or parchment in your sights. Opens the board overview when there is no target. |
+| **E** | Interact with the NPC, cat, or parchment in your sights, or close the open door. The door can be closed once per visit. |
 | **↑ ↓** and **Enter** or **E** | Select and confirm a dialogue option |
 | **Double arrow in the dialogue box** | Toggle the text speed between 1× and 2× |
-| **Esc** | Return to the first dialogue menu, close the conversation, or close a parchment. Opens the pause menu during exploration. |
+| **Esc** | Pause or resume exploration, go back from a submenu, return to the first dialogue menu, close the conversation, or close a parchment. |
 
 The original score, **Luz de Brasa**, starts as you enter the tavern. The accompaniment plays in the background and the ocarina becomes more prominent as you approach Ryu.
 Open **Esc → Áudio** to adjust master and music volume. The browser remembers your settings. Ryu stops playing while you talk to him.

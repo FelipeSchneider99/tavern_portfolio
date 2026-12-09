@@ -79,10 +79,12 @@ function detachDoor(model: Object3D, leaf?: Object3D, detail?: Object3D): DoorLe
   }
 }
 
-export function TavernInterior({ onInteract, state, dispatch }: {
+export function TavernInterior({ onInteract, state, dispatch, doorClosing, onDoorClosed }: {
   onInteract: () => void
   state: ExperienceState
   dispatch: (event: ExperienceEvent) => void
+  doorClosing: boolean
+  onDoorClosed: () => void
 }) {
   const { scene } = useGLTF(tavernModelUrl)
   const reducedMotion = useReducedMotion()
@@ -186,7 +188,7 @@ export function TavernInterior({ onInteract, state, dispatch }: {
           />
         ))}
       </RigidBody>
-      <Door leaf={door} state={state} dispatch={dispatch} />
+      <Door leaf={door} state={state} dispatch={dispatch} closing={doorClosing} onClosed={onDoorClosed} />
       <WindowGlazing windows={windows} />
       {scenery.map((item) => <primitive key={item.uuid} object={item} />)}
       {characters.map(({ npc }) => <primitive key={npc.uuid} object={npc} />)}

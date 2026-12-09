@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei'
 import { useCallback } from 'react'
 import type { Vector3Tuple } from 'three'
-import type { CatSound } from '../../data/tavernModel'
+import type { CatThoughtText } from '../../data/tavernModel'
 
 const glyphs: Record<string, readonly string[]> = {
   a: ['0000', '0000', '0110', '0001', '0111', '1001', '0111'],
@@ -12,8 +12,8 @@ const glyphs: Record<string, readonly string[]> = {
   u: ['0000', '0000', '1001', '1001', '1001', '1001', '0111'],
 }
 
-export function CatThought({ position, sound }: { position: Vector3Tuple; sound: CatSound }) {
-  const width = Array.from(sound).reduce((sum, letter) => sum + glyphs[letter][0].length + 1, -1)
+export function CatThought({ position, thought }: { position: Vector3Tuple; thought: CatThoughtText }) {
+  const width = Array.from(thought).reduce((sum, letter) => sum + glyphs[letter][0].length + 1, -1)
 
   const drawSound = useCallback((canvas: HTMLCanvasElement | null) => {
     const context = canvas?.getContext('2d')
@@ -21,7 +21,7 @@ export function CatThought({ position, sound }: { position: Vector3Tuple; sound:
     context.clearRect(0, 0, width, 8)
     context.fillStyle = '#30221b'
     let left = 0
-    for (const letter of sound) {
+    for (const letter of thought) {
       const glyph = glyphs[letter]
       glyph.forEach((row, y) => {
         for (let x = 0; x < row.length; x++) {
@@ -30,7 +30,7 @@ export function CatThought({ position, sound }: { position: Vector3Tuple; sound:
       })
       left += glyph[0].length + 1
     }
-  }, [sound, width])
+  }, [thought, width])
 
   return (
     <Html position={position} center occlude zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
@@ -40,7 +40,7 @@ export function CatThought({ position, sound }: { position: Vector3Tuple; sound:
             <canvas aria-hidden="true" ref={drawSound} width={width} height={8} style={{ width: width * 2 }} />
           </span>
         </span>
-        <span className="visually-hidden">{sound}</span>
+        <span className="visually-hidden">{thought}</span>
       </span>
     </Html>
   )

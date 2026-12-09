@@ -13,7 +13,7 @@ O projeto está em desenvolvimento. A experiência começa diante da fachada, à
 ## Na taverna
 
 - Converse com Felipe, o proprietário, sobre a taverna, suas aventuras, experiências profissionais, estudos e planos. Os diálogos de Felipe, Varis e Ryu registram separadamente os assuntos explorados neste navegador. As opções cinza continuam selecionáveis.
-- Mire em Tofu, Gatao ou Shoyu e pressione **E**. Tofu e Gatao respondem com «miau» e Shoyu com «prrrrr», em balões de pensamento pixelados.
+- Mire em Tofu, Gatao ou Shoyu e pressione **E**. Tofu dá um miado agudo e curto, Gatao dá um miado mais grave e longo, e Shoyu ronrona. Os três exibem balões de pensamento pixelados. Os sons têm timbre de 8 bits e seguem o volume geral.
 - Abra um dos quatro pergaminhos do quadro de missões. A página se desdobra com um som de papel e aparece em branco, pronta para receber o conteúdo dos projetos.
 - Veja o vilarejo pelas janelas e explore o salão com as mesas texturizadas, as velas e a lareira com chamas 3D, brasas, faíscas e luz pulsante.
 
@@ -39,10 +39,10 @@ O modelo GLB e as duas faixas de áudio já fazem parte do projeto. Aguarde **En
 | **W A S D** | Caminhar |
 | **Shift esquerdo** + movimento | Correr a 2× enquanto segura a tecla |
 | **Mouse** ou **← →** | Olhar ao redor. O mouse controla a câmera sem arrastar. |
-| **E** | Interagir com o NPC, gato ou pergaminho na mira. Sem um alvo, abre o resumo do quadro. |
+| **E** | Interagir com o NPC, gato ou pergaminho na mira ou fechar a porta aberta. A porta só pode ser fechada uma vez por visita. |
 | **↑ ↓** e **Enter** ou **E** | Selecionar e confirmar uma opção durante o diálogo |
 | **Duas setas no balão** | Alternar a velocidade do texto entre 1× e 2× |
-| **Esc** | Voltar ao início do diálogo, fechar a conversa ou fechar um pergaminho. Durante a exploração, abre a pausa. |
+| **Esc** | Pausar ou retomar a exploração, voltar de um submenu, voltar ao início do diálogo, fechar a conversa ou fechar um pergaminho. |
 
 A trilha original **Luz de Brasa** começa após a entrada. O acompanhamento toca ao fundo e a ocarina fica mais presente conforme você se aproxima de Ryu.
 Em **Esc → Áudio**, ajuste o volume geral e o da música. As preferências ficam salvas neste navegador. Ryu interrompe a ocarina enquanto conversa.

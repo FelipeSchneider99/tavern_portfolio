@@ -14,7 +14,8 @@ type Props = {
 export function ExperienceHud({ state, ready, showReticle, aimedTarget, captureNeedsGesture, onStart }: Props) {
   const prompt = aimedTarget?.kind === 'npc' ? 'Interagir com ' + npcDialogues[aimedTarget.id].name
     : aimedTarget?.kind === 'cat' ? 'Cumprimentar ' + aimedTarget.id
-      : aimedTarget?.kind === 'paper' ? 'Ler pergaminho' : null
+      : aimedTarget?.kind === 'paper' ? 'Ler pergaminho'
+        : aimedTarget?.kind === 'door' ? 'Fechar porta' : null
   return (
     <div className="overlay">
       {state === 'LANDING' && (

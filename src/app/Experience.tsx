@@ -24,8 +24,9 @@ import { SceneErrorBoundary } from '../components/ui/SceneErrorBoundary'
 import { readFrameRate, saveFrameRate } from '../data/videoSettings'
 import type { FrameRateOption } from '../data/videoSettings'
 import { tavernCats } from '../data/tavernModel'
-import type { CatSound } from '../data/tavernModel'
+import type { CatThoughtText } from '../data/tavernModel'
 import { recordFelipeBoardVisit } from '../systems/DialogueProgress'
+import type { DoorClosure } from '../systems/DoorController'
 import { LandingScene } from '../scenes/LandingScene'
 import { TavernScene } from '../scenes/TavernScene'
 import { tavernFieldOfView } from '../systems/EntrySequence'
@@ -56,11 +57,12 @@ const cameraAimEvents: typeof events = (store) => ({
 export function Experience() {
   const [state, dispatch] = useReducer(experienceReducer, 'LANDING')
   const [ready, setReady] = useState(false)
+  const [doorClosure, setDoorClosure] = useState<DoorClosure>('open')
   const [paused, setPaused] = useState(false)
   const [npc, setNpc] = useState<NpcTarget | null>(null)
   const [focusedNpc, setFocusedNpc] = useState<NpcTarget | null>(null)
   const [aimedTarget, setAimedTarget] = useState<InteractionTarget | null>(null)
-  const [catThought, setCatThought] = useState<{ position: Vector3Tuple; sound: CatSound } | null>(null)
+  const [catThought, setCatThought] = useState<{ position: Vector3Tuple; thought: CatThoughtText } | null>(null)
   const [notice, setNotice] = useState<OpenNotice | null>(null)
   const [captureNeedsGesture, setCaptureNeedsGesture] = useState(false)
   const [volumes, setVolumes] = useState(readAudioVolumes)
@@ -69,9 +71,10 @@ export function Experience() {
   const getSceneState = useRef<RootState['get']>(null)
   const wantsCapture = useRef(false)
   const hadCapture = useRef(false)
-  const recaptureAfterEscape = useRef(false)
+  const recaptureOnEscapeUp = useRef(false)
   const music = useRef<TavernAudio>(null)
   const onReady = useCallback(() => setReady(true), [])
+  const onDoorClosed = useCallback(() => setDoorClosure('closed'), [])
   const playing = state !== 'LANDING' && !paused
   const exploring = playing && state === 'EXPLORING'
   const inside = state === 'EXPLORING' || state === 'INTERACTING'
@@ -116,27 +119,31 @@ export function Experience() {
     dispatch('CLOSE_INTERACTION')
   }, [])
 
-  const requestCapture = useCallback(async (afterDialogue = false) => {
+  const reportCaptureError = useCallback(() => {
+    if (wantsCapture.current && !document.pointerLockElement) setCaptureNeedsGesture(true)
+  }, [])
+
+  const requestCapture = useCallback(async () => {
     wantsCapture.current = true
     const canvas = viewport.current?.querySelector('canvas')
-    if (!canvas?.requestPointerLock) return
+    if (!canvas?.requestPointerLock || document.pointerLockElement === canvas) return
     try {
       await canvas.requestPointerLock()
     } catch {
-      if (afterDialogue && wantsCapture.current) setCaptureNeedsGesture(true)
+      reportCaptureError()
     }
-  }, [])
+  }, [reportCaptureError])
 
   const closeDialogue = useCallback((capture = true) => {
     // Escape can still unlock the pointer while its key press is being processed.
-    recaptureAfterEscape.current = !capture
+    recaptureOnEscapeUp.current = !capture
     closeInteraction()
     if (capture) void requestCapture()
   }, [closeInteraction, requestCapture])
 
   const releaseCapture = useCallback(() => {
     setCaptureNeedsGesture(false)
-    recaptureAfterEscape.current = false
+    recaptureOnEscapeUp.current = false
     wantsCapture.current = false
     hadCapture.current = false
     releasePointerLock(viewport.current?.querySelector('canvas') ?? null)
@@ -164,18 +171,20 @@ export function Experience() {
       if (lostCapture && wantsCapture.current) openMenu()
     }
     function onKeyUp(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || !recaptureAfterEscape.current) return
-      recaptureAfterEscape.current = false
-      void requestCapture(true)
+      if (event.key !== 'Escape' || !recaptureOnEscapeUp.current) return
+      recaptureOnEscapeUp.current = false
+      void requestCapture()
     }
     document.addEventListener('pointerlockchange', onLockChange)
+    document.addEventListener('pointerlockerror', reportCaptureError)
     window.addEventListener('keyup', onKeyUp)
     return () => {
       document.removeEventListener('pointerlockchange', onLockChange)
+      document.removeEventListener('pointerlockerror', reportCaptureError)
       window.removeEventListener('keyup', onKeyUp)
       releasePointerLock(viewportElement?.querySelector('canvas') ?? null)
     }
-  }, [openMenu, requestCapture])
+  }, [openMenu, reportCaptureError, requestCapture])
 
   useEffect(() => {
     if (!playing) return
@@ -193,21 +202,29 @@ export function Experience() {
           else closeInteraction()
         } else if (state === 'EXPLORING') {
           const view = getSceneState.current?.()
-          const target = view ? findInteractionInAim(view.scene, view.camera) : null
-          if (target?.kind === 'cat') {
-            const sound = tavernCats.get(target.id)
-            if (sound) setCatThought({ position: target.focus, sound })
+          if (!view) return
+          const target = findInteractionInAim(view.scene, view.camera, doorClosure === 'open')
+          if (!target) return
+          if (target.kind === 'door') {
+            setDoorClosure('closing')
+            setAimedTarget(null)
             return
           }
-          if (target) {
-            releaseCapture()
-            if (target.kind === 'npc') setNpc(target)
-            else if (view) {
-              const origin = new Vector3(...target.focus).project(view.camera)
-              setNotice({ id: target.id, x: origin.x, y: origin.y })
-              recordFelipeBoardVisit()
-              music.current?.playPaper()
+          if (target.kind === 'cat') {
+            const cat = tavernCats.get(target.id)
+            if (cat) {
+              setCatThought({ position: target.focus, thought: cat.thought })
+              music.current?.playCat(cat.voice)
             }
+            return
+          }
+          releaseCapture()
+          if (target.kind === 'npc') setNpc(target)
+          else {
+            const origin = new Vector3(...target.focus).project(view.camera)
+            setNotice({ id: target.id, x: origin.x, y: origin.y })
+            recordFelipeBoardVisit()
+            music.current?.playPaper()
           }
           dispatch('OPEN_INTERACTION')
         }
@@ -219,7 +236,7 @@ export function Experience() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeDialogue, closeInteraction, exploring, focusedNpc, notice, npc, openMenu, playing, releaseCapture, requestCapture, state])
+  }, [closeDialogue, closeInteraction, doorClosure, exploring, focusedNpc, notice, npc, openMenu, playing, releaseCapture, requestCapture, state])
 
   function start() {
     resumeMusic()
@@ -227,11 +244,13 @@ export function Experience() {
     void requestCapture()
   }
 
-  function resume() {
+  function resume(source: 'button' | 'escape') {
     resumeMusic()
     closeInteraction()
     setPaused(false)
-    void requestCapture()
+    // The browser can still use this Escape press to release pointer lock.
+    if (source === 'escape') recaptureOnEscapeUp.current = true
+    else void requestCapture()
   }
 
   function resumeMusic() {
@@ -277,16 +296,16 @@ export function Experience() {
             <PerspectiveCamera makeDefault fov={tavernFieldOfView} near={0.08} far={200} />
             <CinematicCamera state={state} dispatch={dispatch} />
             <NpcFocusCamera target={npc} onFocused={setFocusedNpc} />
-            <FrameBudget fps={sceneFps} idleFps={exploring ? frameRate.idle : undefined} sceneReady={ready} />
+            <FrameBudget fps={sceneFps} idleFps={exploring && doorClosure !== 'closing' ? frameRate.idle : undefined} sceneReady={ready} />
             <Lighting />
-            <PixelatedRenderer sceneReady={ready} doorMoving={state === 'DOOR_OPENING'} />
+            <PixelatedRenderer sceneReady={ready} doorMoving={state === 'DOOR_OPENING' || doorClosure === 'closing'} />
             <Suspense fallback={null}>
               <Physics gravity={[0, -9.81, 0]} updatePriority={-1} paused={paused || state === 'INTERACTING'}>
                 <LandingScene state={state} />
-                <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} />
+                <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} doorClosing={doorClosure === 'closing'} onDoorClosed={onDoorClosed} />
                 <FirstPersonController active={exploring} />
                 <TavernSound audio={music} />
-                {exploring && <NpcAimObserver onAim={setAimedTarget} />}
+                {exploring && <NpcAimObserver onAim={setAimedTarget} doorClosure={doorClosure} />}
                 {exploring && catThought && <CatThought {...catThought} />}
                 <SceneReady onReady={onReady} />
               </Physics>
@@ -304,11 +323,7 @@ export function Experience() {
       />
       {paused ? (
         <PauseMenu
-          showBoard={state === 'INTERACTING'}
-          canOpenBoard={state === 'EXPLORING'}
           onResume={resume}
-          onOpenBoard={() => dispatch('OPEN_INTERACTION')}
-          onCloseBoard={() => dispatch('CLOSE_INTERACTION')}
           volumes={volumes}
           onVolumesChange={updateVolumes}
           frameRate={frameRate}
