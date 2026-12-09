@@ -3,6 +3,8 @@ import { Canvas, events, useThree } from '@react-three/fiber'
 import type { RootState } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { Vector3 } from 'three'
+import type { Vector3Tuple } from 'three'
 import { CinematicCamera } from '../components/camera/CinematicCamera'
 import { FirstPersonController } from '../components/camera/FirstPersonController'
 import { NpcAimObserver } from '../components/camera/NpcAimObserver'
@@ -12,27 +14,32 @@ import { Lighting } from '../components/environment/Lighting'
 import { PixelatedRenderer } from '../components/environment/PixelatedRenderer'
 import { TavernSound } from '../components/environment/TavernSound'
 import { ExperienceHud } from '../components/ui/ExperienceHud'
+import { CatThought } from '../components/ui/CatThought'
 import { InteractionPanel } from '../components/ui/InteractionPanel'
 import { NpcDialogue } from '../components/ui/NpcDialogue'
+import { NoticePage } from '../components/ui/NoticePage'
+import type { OpenNotice } from '../components/ui/NoticePage'
 import { PauseMenu } from '../components/ui/PauseMenu'
 import { SceneErrorBoundary } from '../components/ui/SceneErrorBoundary'
-import type { NpcId } from '../data/npcDialogues'
 import { readFrameRate, saveFrameRate } from '../data/videoSettings'
 import type { FrameRateOption } from '../data/videoSettings'
+import { tavernCats } from '../data/tavernModel'
+import type { CatSound } from '../data/tavernModel'
+import { recordFelipeBoardVisit } from '../systems/DialogueProgress'
 import { LandingScene } from '../scenes/LandingScene'
 import { TavernScene } from '../scenes/TavernScene'
 import { tavernFieldOfView } from '../systems/EntrySequence'
 import { experienceReducer } from '../systems/ExperienceManager'
 import { movementKeys, releasePointerLock } from '../systems/InteractionSystem'
-import { findNpcInAim, prepareNpcAim } from '../systems/NpcInteraction'
-import type { NpcTarget } from '../systems/NpcInteraction'
+import { findInteractionInAim, prepareInteractionAim } from '../systems/NpcInteraction'
+import type { InteractionTarget, NpcTarget } from '../systems/NpcInteraction'
 import { readAudioVolumes, saveAudioVolumes, TavernAudio } from '../systems/TavernAudio'
 import type { AudioVolumes } from '../systems/TavernAudio'
 
 function SceneReady({ onReady }: { onReady: () => void }) {
   const scene = useThree((root) => root.scene)
   useEffect(() => {
-    prepareNpcAim(scene)
+    prepareInteractionAim(scene)
     onReady()
   }, [onReady, scene])
   return null
@@ -52,7 +59,9 @@ export function Experience() {
   const [paused, setPaused] = useState(false)
   const [npc, setNpc] = useState<NpcTarget | null>(null)
   const [focusedNpc, setFocusedNpc] = useState<NpcTarget | null>(null)
-  const [aimedNpc, setAimedNpc] = useState<NpcId | null>(null)
+  const [aimedTarget, setAimedTarget] = useState<InteractionTarget | null>(null)
+  const [catThought, setCatThought] = useState<{ position: Vector3Tuple; sound: CatSound } | null>(null)
+  const [notice, setNotice] = useState<OpenNotice | null>(null)
   const [captureNeedsGesture, setCaptureNeedsGesture] = useState(false)
   const [volumes, setVolumes] = useState(readAudioVolumes)
   const [frameRate, setFrameRate] = useState(readFrameRate)
@@ -78,6 +87,12 @@ export function Experience() {
   }, [npc])
 
   useEffect(() => {
+    if (!catThought) return
+    const timeout = window.setTimeout(() => setCatThought(null), 2300)
+    return () => window.clearTimeout(timeout)
+  }, [catThought])
+
+  useEffect(() => {
     function syncAudioVisibility() {
       music.current?.setPageVisible(!document.hidden)
     }
@@ -97,6 +112,7 @@ export function Experience() {
   const closeInteraction = useCallback(() => {
     setNpc(null)
     setFocusedNpc(null)
+    setNotice(null)
     dispatch('CLOSE_INTERACTION')
   }, [])
 
@@ -169,16 +185,30 @@ export function Experience() {
       if (event.key === 'Escape') {
         if (npc && focusedNpc === npc) return
         event.preventDefault()
-        if (npc) closeDialogue(false)
+        if (npc || notice) closeDialogue(false)
         else openMenu()
       } else if (event.code === 'KeyE' && !npc) {
         if (state === 'INTERACTING') {
-          closeInteraction()
+          if (notice) closeDialogue()
+          else closeInteraction()
         } else if (state === 'EXPLORING') {
           const view = getSceneState.current?.()
-          const target = view ? findNpcInAim(view.scene, view.camera) : null
-          if (target) releaseCapture()
-          setNpc(target)
+          const target = view ? findInteractionInAim(view.scene, view.camera) : null
+          if (target?.kind === 'cat') {
+            const sound = tavernCats.get(target.id)
+            if (sound) setCatThought({ position: target.focus, sound })
+            return
+          }
+          if (target) {
+            releaseCapture()
+            if (target.kind === 'npc') setNpc(target)
+            else if (view) {
+              const origin = new Vector3(...target.focus).project(view.camera)
+              setNotice({ id: target.id, x: origin.x, y: origin.y })
+              recordFelipeBoardVisit()
+              music.current?.playPaper()
+            }
+          }
           dispatch('OPEN_INTERACTION')
         }
       } else if (exploring && event.isTrusted && movementKeys.has(event.code) && !document.pointerLockElement) {
@@ -189,7 +219,7 @@ export function Experience() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeDialogue, closeInteraction, exploring, focusedNpc, npc, openMenu, playing, releaseCapture, requestCapture, state])
+  }, [closeDialogue, closeInteraction, exploring, focusedNpc, notice, npc, openMenu, playing, releaseCapture, requestCapture, state])
 
   function start() {
     resumeMusic()
@@ -223,7 +253,9 @@ export function Experience() {
   }
 
   function interactWithScene() {
-    if (exploring) dispatch('OPEN_INTERACTION')
+    if (!exploring) return
+    recordFelipeBoardVisit()
+    dispatch('OPEN_INTERACTION')
   }
 
   return (
@@ -254,7 +286,8 @@ export function Experience() {
                 <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} />
                 <FirstPersonController active={exploring} />
                 <TavernSound audio={music} />
-                {exploring && <NpcAimObserver onAim={setAimedNpc} />}
+                {exploring && <NpcAimObserver onAim={setAimedTarget} />}
+                {exploring && catThought && <CatThought {...catThought} />}
                 <SceneReady onReady={onReady} />
               </Physics>
             </Suspense>
@@ -265,7 +298,7 @@ export function Experience() {
         state={state}
         ready={ready}
         showReticle={exploring}
-        aimedNpc={aimedNpc}
+        aimedTarget={aimedTarget}
         captureNeedsGesture={captureNeedsGesture}
         onStart={start}
       />
@@ -284,7 +317,9 @@ export function Experience() {
       ) : state === 'INTERACTING' && (
         npc
           ? focusedNpc === npc && <NpcDialogue key={npc.id} npc={npc.id} onClose={closeDialogue} />
-          : <InteractionPanel />
+          : notice
+            ? <NoticePage key={notice.id} notice={notice} onClose={closeDialogue} />
+            : <InteractionPanel />
       )}
     </main>
   )

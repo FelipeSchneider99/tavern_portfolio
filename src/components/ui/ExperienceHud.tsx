@@ -1,17 +1,20 @@
 import { npcDialogues } from '../../data/npcDialogues'
-import type { NpcId } from '../../data/npcDialogues'
+import type { InteractionTarget } from '../../systems/NpcInteraction'
 import type { ExperienceState } from '../../types/experience'
 
 type Props = {
   state: ExperienceState
   ready: boolean
   showReticle: boolean
-  aimedNpc: NpcId | null
+  aimedTarget: InteractionTarget | null
   captureNeedsGesture: boolean
   onStart: () => void
 }
 
-export function ExperienceHud({ state, ready, showReticle, aimedNpc, captureNeedsGesture, onStart }: Props) {
+export function ExperienceHud({ state, ready, showReticle, aimedTarget, captureNeedsGesture, onStart }: Props) {
+  const prompt = aimedTarget?.kind === 'npc' ? 'Interagir com ' + npcDialogues[aimedTarget.id].name
+    : aimedTarget?.kind === 'cat' ? 'Cumprimentar ' + aimedTarget.id
+      : aimedTarget?.kind === 'paper' ? 'Ler pergaminho' : null
   return (
     <div className="overlay">
       {state === 'LANDING' && (
@@ -34,9 +37,9 @@ export function ExperienceHud({ state, ready, showReticle, aimedNpc, captureNeed
           Mova-se com WASD ou clique na cena para capturar o mouse.
         </p>
       )}
-      {showReticle && !captureNeedsGesture && aimedNpc && (
+      {showReticle && !captureNeedsGesture && prompt && (
         <p className="npc-interaction-prompt" role="status">
-          <kbd>[ E ]</kbd> Interagir com {npcDialogues[aimedNpc].name}
+          <kbd>[ E ]</kbd> {prompt}
         </p>
       )}
     </div>

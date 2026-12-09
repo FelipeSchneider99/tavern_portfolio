@@ -1,15 +1,12 @@
 import { DoubleSide } from 'three'
 import { tavernWindows } from '../../data/tavernModel'
 
-export const windowTint = '#a6bacd'
-export const windowOpacity = 0.16
-
 export function WindowGlazing({ windows }: { windows: typeof tavernWindows }) {
-  return windows.map(({ node, at, width, height, yaw, shutter }) => (
-    <group key={node} name={`Glazing ${node}`} position={at} rotation={[0, yaw, 0]}>
+  return windows.map(({ id, at, width, height, yaw, shutter }) => (
+    <group key={id} name={`Glazing ${id}`} position={at} rotation={[0, yaw, 0]}>
       <mesh>
         <planeGeometry args={[width, height]} />
-        <meshBasicMaterial color={windowTint} side={DoubleSide} transparent opacity={windowOpacity} depthWrite={false} />
+        <meshBasicMaterial color="#a6bacd" side={DoubleSide} transparent opacity={0.14} depthWrite={false} />
       </mesh>
       {shutter && (
         <>

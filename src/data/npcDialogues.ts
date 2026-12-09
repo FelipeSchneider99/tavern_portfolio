@@ -1,17 +1,30 @@
+import { felipeDialogue } from './felipeDialogue'
+
 export type DialogueTopic = {
   id: string
   label: string
   lines: readonly [string, ...string[]]
   repeat?: string
-  topics?: readonly DialogueTopic[]
+  topics?: readonly DialogueOption[]
   farewell?: true
 }
 
-type NpcDialogueScript = {
+export type DialogueLink = { id: string; label: string; next: string }
+export type DialogueOption = DialogueTopic | DialogueLink
+export type DialogueNode = Pick<DialogueTopic, 'lines' | 'repeat' | 'topics' | 'farewell'>
+
+export type NpcDialogueScript = {
   name: string
   greeting: readonly [string, ...string[]]
   returnGreeting?: string
-  topics: readonly DialogueTopic[]
+  topics: readonly DialogueOption[]
+  graph?: {
+    nodes: Readonly<Record<string, DialogueNode>>
+    boardReminder: string
+    boardFollowUp: DialogueNode
+    promiseReminder: { node: string; line: string }
+    longFarewell: { node: string; line: string }
+  }
 }
 
 function topic(
@@ -248,11 +261,7 @@ const scripts = {
       },
     ],
   },
-  felipe: {
-    name: 'Felipe',
-    greeting: [''],
-    topics: [{ id: 'continue', label: 'Continuar', lines: [''] }],
-  },
+  felipe: felipeDialogue,
 } satisfies Record<string, NpcDialogueScript>
 
 export type NpcId = keyof typeof scripts

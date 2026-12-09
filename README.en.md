@@ -4,11 +4,18 @@
 
 A first-person 3D portfolio set in a medieval tavern. Open the door, explore the hall, and follow the sound of Ryu's ocarina.
 
-![Tavern interior with candlelit tables, a bar, and a fireplace rendered in a pixel-art style](docs/images/tavern-interior.webp)
+![Pixelated tavern interior with Ryu beside the fireplace, candlelit tables, and the quest board in the background](docs/images/tavern-interior.webp)
 
-The project is in development. Explore the hall and stairs, check the quest board, and discover Varis and Ryu's stories. Both characters remember which topics you've discussed in the current browser. Felipe is available as a test character. The in-game interface and dialogue are in Brazilian Portuguese.
+The project is in development. The experience starts at eye level outside the tavern. The camera follows the stone path, waits for the tavern door to open, and hands control to the player inside. The interface and dialogue are in Brazilian Portuguese.
 
-[Run locally](#run-locally) · [Controls](#controls) · [Test on another computer](#test-on-another-computer) · [Update the scene](#update-the-scene)
+[Inside the tavern](#inside-the-tavern) · [Run locally](#run-locally) · [Controls](#controls) · [Test on another computer](#test-on-another-computer) · [Update the scene](#update-the-scene)
+
+## Inside the tavern
+
+- Talk to Felipe, the owner, about the tavern, his adventures, work experience, studies, and plans. Felipe, Varis, and Ryu each remember the topics you've explored in this browser. Grayed-out options remain selectable.
+- Aim at Tofu, Gatao, or Shoyu and press **E**. Tofu and Gatao respond with “miau,” and Shoyu with “prrrrr,” in pixelated thought bubbles.
+- Open one of the four parchments on the quest board. The page unfolds with a paper rustle and opens blank, ready for project content.
+- See the village through the windows and explore the hall with textured tables, candles, and a fireplace with 3D flames, glowing embers, sparks, and flickering light.
 
 ## Run locally
 
@@ -32,10 +39,10 @@ The repository includes the GLB model and both audio tracks. Once the scene load
 | **W A S D** | Walk |
 | **Left Shift** + movement | Sprint at 2× walking speed while holding the key |
 | **Mouse** or **← →** | Look around. The camera follows mouse movement without dragging. |
-| **E** | Talk to the character in view when the prompt appears. Opens the quest board if no character is in view. |
+| **E** | Interact with the NPC, cat, or parchment in your sights. Opens the board overview when there is no target. |
 | **↑ ↓** and **Enter** or **E** | Select and confirm a dialogue option |
 | **Double arrow in the dialogue box** | Toggle the text speed between 1× and 2× |
-| **Esc** | Return to the first dialogue menu or close it if you're already there. Opens the pause menu during exploration. |
+| **Esc** | Return to the first dialogue menu, close the conversation, or close a parchment. Opens the pause menu during exploration. |
 
 The original score, **Luz de Brasa**, starts as you enter the tavern. The accompaniment plays in the background and the ocarina becomes more prominent as you approach Ryu.
 Open **Esc → Áudio** to adjust master and music volume. The browser remembers your settings. Ryu stops playing while you talk to him.
@@ -56,16 +63,17 @@ To test directly on the other computer, download or clone the repository there, 
 ## Update the scene
 
 1. In Blender, work in meters and keep the entrance aligned. Use glTF-compatible materials, such as Principled BSDF with image textures. Bake any procedural materials you need to preserve.
-2. Choose **File → Export → glTF 2.0**, select **glTF Binary (.glb)**, and keep **+Y Up** enabled. Use **Selected Objects** when exporting a subset.
+2. Choose **File → Export → glTF 2.0**, select **glTF Binary (.glb)**, and keep **+Y Up** enabled. Use **Materials → Export** to include materials and **Selected Objects** when exporting a subset.
 3. Replace `public/models/interior/projeto taverna.glb` with the new export, keeping the file name, and reload the page.
-4. Test the entrance, stairs, and character interactions. If the doorway changes, update [the entrance dimensions](src/data/tavernModel.ts).
+4. Test the door, stairs, window fit, and interaction targets. If the entrance or windows change, update [the model configuration](src/data/tavernModel.ts).
 
 <details>
-<summary>Model conventions for the door, stairs, characters, and candles</summary>
+<summary>Export conventions for the scene and interactive objects</summary>
 
-- The scene rotates the GLB 180° and aligns the doorway with the center of the floor. In Three.js the exterior is at `+Z` and the interior at `−Z`. To export your own door, keep it separate from the façade and place the mesh origin on the hinge.
-- Static collisions use the GLB meshes, including the stairs. The player can climb steps up to 23 cm high. The reference `Plane` is omitted because `Tavern` contains the floor.
+- The scene rotates the GLB 180° and aligns the doorway with the center of the floor. In Three.js the exterior is at `+Z` and the interior at `−Z`. Keep the door leaf separate from the façade. The animation uses the exported leaf and derives the hinge from the mesh bounds.
+- Static collisions use the GLB meshes. The player can climb steps up to 23 cm high. Window panes have their own colliders, and the door collider follows its swing. The scene omits the reference `Plane` because the model already has a floor.
 - Keep the names `Ryu`, `Varis`, and `Felipe` when moving characters in Blender. Their collision capsules follow the exported meshes.
+- Keep the names `Tofu`, `Gatao`, and `Shoyu`. Export each parchment as a separate object with the `Cartazes` material so the game can identify it as interactive.
 - Group candle bodies in `candles` and enable **Full Collection Hierarchy** when exporting. The site places a flame and light above each mesh. With a flat export it recognizes slim blocks about 4 × 16 × 4 cm.
 - Prefix new asset paths with `import.meta.env.BASE_URL` so they also work when deployed under a subdirectory.
 
@@ -96,7 +104,7 @@ src/styles/     Interface styling
 docs/adr/       Architecture decisions
 ```
 
-`LANDING → DOOR_OPENING → ENTERING → EXPLORING ↔ INTERACTING`
+`LANDING → APPROACHING → DOOR_OPENING → ENTERING → EXPLORING ↔ INTERACTING`
 
 The first-person controls take over the same camera after the animated entrance. The scene respects the reduced-motion preference. See the [architecture decision in Portuguese](docs/adr/0001-experiencia-e-camera.md).
 
@@ -104,8 +112,9 @@ The first-person controls take over the same camera after the animated entrance.
 <summary>Rendering and model compression</summary>
 
 - The [pixelated renderer](src/components/environment/PixelatedRenderer.tsx) draws the scene at 30% of the window size and upscales it with nearest-neighbor filtering. An expanded alpha mask outlines silhouettes. The interface stays at full resolution.
-- Shadow maps update when the scene loads and while the door opens. The interaction system calculates character hit volumes as the GLB loads and checks whether the scene blocks the player's view.
-- The development server generates and caches an optimized model until the GLB changes. The file in `public/` remains the original Blender export. Optimization simplifies hair and fur, compresses geometry with Meshopt, and encodes textures as lossless WebP. The build writes the optimized model to `dist/`.
+- Shadow maps update when the scene loads and while the door opens. The interaction system uses hit volumes for NPCs and cats, tests the mesh of each parchment, and checks for obstructions in front of the target.
+- The development server caches an optimized model until the GLB changes. Optimization simplifies hair and fur, compresses geometry with Meshopt, and uses WebP for larger environment textures. The board, table, and parchment textures are capped at 1536 px on their longest side. The Blender export lives in `public/` and the optimized model in `dist/`.
+- The current production GLB is **8.74 MB**, down from **79.33 MB** for the Blender export. The Brotli variant is **6.93 MB**.
 - Open **Esc → Vídeo** to choose the active frame rate limit. The active and idle or dialogue pairs are **30/15 (default)**, **60/30**, **120/60**, and **144/60**. The browser remembers your choice. Actual FPS depends on the hardware and display refresh rate.
 - The landing and pause screens redraw on demand. Rendering and audio suspend in hidden tabs.
 - Vite preview serves the Brotli variant when the browser supports it. Static hosts can serve the optimized GLB directly. To also use the `.glb.br` file, configure the original URL to negotiate the variant with `Content-Encoding: br` and `Vary: Accept-Encoding`.
@@ -114,6 +123,6 @@ The first-person controls take over the same camera after the animated entrance.
 
 ## Repository files
 
-The repository includes the GLB, audio tracks, and `package-lock.json` so you can reproduce the build on another computer. The [`.gitignore`](.gitignore) excludes dependencies, build output, logs, environment files, and local Blender sources and backups.
+The repository includes the GLB export, build-time fallback textures, audio tracks, and `package-lock.json` so you can reproduce the build on another computer. The [`.gitignore`](.gitignore) excludes dependencies, build output, logs, environment files, Blender sources and backups, and the local scripts `Dialogos_NPCs.md` and `felipe_dialogos_taverna.md`.
 
 Keep `.blend` sources, working exports, and private files outside `public/`. Vite copies that folder into the production build.

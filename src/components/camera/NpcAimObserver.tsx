@@ -1,14 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Quaternion, Vector3 } from 'three'
-import type { NpcId } from '../../data/npcDialogues'
-import { findNpcIdInAim } from '../../systems/NpcInteraction'
+import { findInteractionInAim } from '../../systems/NpcInteraction'
+import type { InteractionTarget } from '../../systems/NpcInteraction'
 
 const sampleInterval = 0.1
 
-export function NpcAimObserver({ onAim }: { onAim: (npc: NpcId | null) => void }) {
+export function NpcAimObserver({ onAim }: { onAim: (target: InteractionTarget | null) => void }) {
   const elapsed = useRef(sampleInterval)
-  const previousAim = useRef<NpcId | null>(null)
+  const previousAim = useRef<InteractionTarget | null>(null)
   const lastPosition = useRef(new Vector3(Infinity, Infinity, Infinity))
   const lastRotation = useRef(new Quaternion())
 
@@ -21,10 +21,10 @@ export function NpcAimObserver({ onAim }: { onAim: (npc: NpcId | null) => void }
     lastPosition.current.copy(camera.position)
     lastRotation.current.copy(camera.quaternion)
 
-    const npc = findNpcIdInAim(scene, camera)
-    if (npc !== previousAim.current) {
-      previousAim.current = npc
-      onAim(npc)
+    const target = findInteractionInAim(scene, camera)
+    if (target !== previousAim.current) {
+      previousAim.current = target
+      onAim(target)
     }
   })
 

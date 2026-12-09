@@ -1,124 +1,157 @@
-import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
-import type { PointLight, ShaderMaterial, Vector3Tuple } from 'three'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { AdditiveBlending, Object3D } from 'three'
+import type { InstancedMesh, PointLight, ShaderMaterial, Vector3Tuple } from 'three'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 
-const vertexShader = `
-  varying vec2 vUv;
+const tongues = [
+  [-0.22, -0.58, 0.64, 0.48], [0.14, -0.38, 0.92, 0.61],
+  [-0.12, -0.19, 0.78, 0.60], [0.23, 0.06, 1.18, 0.65],
+  [-0.15, 0.19, 0.92, 0.56], [0.13, 0.42, 0.82, 0.59],
+  [-0.13, 0.57, 0.64, 0.48], [0.03, -0.07, 1.31, 0.51],
+]
 
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`
-
-const initialTime = 0.8
-
-const flameShader = `
+const flameVertex = `
   uniform float time;
-  varying vec2 vUv;
-
-  float tongue(vec2 uv, float center, float width, float phase) {
-    float height = 0.51 + 0.15 * sin(time * 5.2 + phase) + 0.12 * sin(time * 8.1 - phase);
-    float rise = uv.y / height;
-    float sway = sin(rise * 4.8 - time * 5.5 + phase) * rise * 0.095;
-    float edge = width * (1.0 - 0.94 * clamp(rise, 0.0, 1.0));
-    float taper = 1.0 - smoothstep(0.84, 1.0, rise);
-    return taper * (1.0 - smoothstep(edge * 0.72, edge, abs(uv.x - center - sway)));
-  }
+  varying float height;
+  varying float seed;
+  varying float rim;
+  varying vec3 surface;
 
   void main() {
-    float body = max(tongue(vUv, 0.32, 0.23, 1.1), tongue(vUv, 0.68, 0.22, 4.2));
-    body = max(body, tongue(vUv, 0.5, 0.29, 2.6));
-    float core = tongue(vec2(vUv.x, vUv.y * 1.65), 0.51, 0.26, 2.1);
-    vec3 fire = mix(vec3(1.4, 0.11, 0.015), vec3(3.6, 1.2, 0.11), core);
-    fire = mix(fire, vec3(4.1, 2.3, 0.54), core * (1.0 - smoothstep(0.04, 0.3, vUv.y)));
-    float alpha = max(body, core) * smoothstep(0.0, 0.035, vUv.y);
-    gl_FragColor = vec4(fire, alpha * 0.94);
+    vec3 p = position;
+    height = p.y;
+    seed = instanceMatrix[3].x * 13.0 + instanceMatrix[3].z * 9.0;
+    surface = p;
+    float grow = 0.88 + 0.15 * sin(time * 7.1 + seed) + 0.11 * sin(time * 13.0 - seed);
+    float rise = p.y * p.y;
+    p.x += rise * (0.38 * sin(p.y * 5.0 - time * 7.0 + seed)
+                 + 0.11 * sin(time * 15.0 + seed));
+    p.z += rise * 0.35 * cos(p.y * 6.0 - time * 7.7 + seed);
+    p.y *= grow;
+    vec4 view = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+    vec3 n = normalize(mat3(modelViewMatrix * instanceMatrix) * normal);
+    rim = abs(dot(n, normalize(-view.xyz)));
+    gl_Position = projectionMatrix * view;
   }
 `
 
-const smokeShader = `
+const flameFragment = `
   uniform float time;
-  varying vec2 vUv;
+  varying float height;
+  varying float seed;
+  varying float rim;
+  varying vec3 surface;
 
   void main() {
-    float opacity = 0.0;
-    for (int i = 0; i < 6; i++) {
-      float seed = float(i);
-      float age = fract(time * 0.32 + seed / 6.0);
-      float sway = sin(seed * 2.7 + age * 3.1) * (0.04 + 0.16 * age);
-      vec2 delta = vUv - vec2(0.48 + sway, 0.1 + age * 0.74);
-      float radius = mix(0.085, 0.22, age);
-      float contour = length(delta * vec2(1.0, 1.28));
-      contour += sin(delta.x * 33.0 + seed) * sin(delta.y * 31.0 - age * 7.0) * 0.018;
-      float cloud = 1.0 - smoothstep(radius * 0.28, radius, contour);
-      float lifetime = smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.55, 1.0, age));
-      opacity += cloud * lifetime * 0.34;
-    }
-    gl_FragColor = vec4(0.32, 0.32, 0.35, min(opacity, 0.42));
+    float roll = sin(surface.x * 14.0 + surface.z * 11.0 + height * 21.0 - time * 12.0 + seed);
+    roll += 0.36 * sin(surface.z * 24.0 - height * 31.0 + time * 17.0);
+    float heat = clamp(1.0 - height + roll * 0.09, 0.0, 1.0);
+    vec3 color = mix(vec3(1.55, 0.06, 0.008), vec3(3.0, 0.55, 0.035), smoothstep(0.12, 0.58, heat));
+    color = mix(color, vec3(3.25, 1.75, 0.44), smoothstep(0.43, 0.97, heat));
+    float edge = smoothstep(0.03, 0.79, rim);
+    float alpha = edge * smoothstep(0.0, 0.11, height) * (1.0 - smoothstep(0.48, 1.0, height));
+    gl_FragColor = vec4(color, alpha * (0.31 + roll * 0.08));
   }
 `
+
+const emberVertex = `
+  uniform float time;
+  varying float heat;
+
+  void main() {
+    float age = fract(time * (0.46 + position.z * 0.37) + position.y);
+    vec3 p = vec3(
+      position.x * 0.62 + age * 0.35 * sin(position.y * 24.0 + age * 4.5),
+      0.12 + age * (0.78 + position.z * 0.8),
+      (position.z - 0.5) * 1.48 + age * 0.29 * cos(position.y * 31.0 + age * 5.0)
+    );
+    heat = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.25, 1.0, age));
+    vec4 view = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * view;
+    gl_PointSize = clamp((7.0 + 6.0 * position.y) * heat / -view.z, 1.0, 4.0);
+  }
+`
+
+const emberFragment = `
+  varying float heat;
+  void main() {
+    float glow = 1.0 - smoothstep(0.1, 0.5, length(gl_PointCoord - 0.5));
+    gl_FragColor = vec4(2.1, 0.90 * heat, 0.12, glow * heat);
+  }
+`
+
+const sparks = new Float32Array(Array.from({ length: 28 }, (_, index) => [
+  Math.sin(index * 13.79) * 0.56,
+  (index * 0.618033) % 1,
+  (0.22 + index * 0.414214) % 1,
+]).flat())
 
 export function HearthEffects({ position }: { position: Vector3Tuple }) {
+  const flames = useRef<InstancedMesh>(null)
+  const flameMaterial = useRef<ShaderMaterial>(null)
+  const emberMaterial = useRef<ShaderMaterial>(null)
   const flicker = useRef<PointLight>(null)
-  const flame = useRef<ShaderMaterial>(null)
-  const smoke = useRef<ShaderMaterial>(null)
-  const elapsed = useRef(initialTime)
+  const elapsed = useRef(0.83)
   const reducedMotion = useReducedMotion()
-  const uniforms = useMemo(() => ({
-    flame: { time: { value: initialTime } },
-    smoke: { time: { value: initialTime } },
-  }), [])
+  const uniforms = useMemo(() => ({ time: { value: 0.83 } }), [])
+
+  useLayoutEffect(() => {
+    const mesh = flames.current
+    if (!mesh) return
+    const transform = new Object3D()
+    tongues.forEach(([x, z, height, width], index) => {
+      transform.position.set(x, 0, z)
+      transform.scale.set(width * 0.92, height, width)
+      transform.rotation.y = index * 1.5
+      transform.updateMatrix()
+      mesh.setMatrixAt(index, transform.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+  }, [])
 
   useFrame((_, delta) => {
     if (reducedMotion) return
-
-    elapsed.current += Math.min(delta, 0.05)
-    const time = elapsed.current
-    if (flame.current) flame.current.uniforms.time.value = time
-    if (smoke.current) smoke.current.uniforms.time.value = time
+    const time = elapsed.current += Math.min(delta, 0.07)
+    if (flameMaterial.current) flameMaterial.current.uniforms.time.value = time
+    if (emberMaterial.current) emberMaterial.current.uniforms.time.value = time
     if (flicker.current) {
-      flicker.current.intensity = 12 + 2.3 * Math.sin(time * 6.4) + 1.2 * Math.sin(time * 10.1)
+      flicker.current.intensity = 17 + 3.2 * Math.sin(time * 6.4) + 1.9 * Math.sin(time * 10.1)
+      flicker.current.distance = 5 + 0.34 * Math.sin(time * 4.8)
     }
   })
 
   return (
     <group name="Hearth effects" position={position}>
-      <Billboard lockX lockZ position={[0, 1.05, -0.16]}>
-        <mesh name="Hearth smoke">
-          <planeGeometry args={[1.35, 1.58]} />
-          <shaderMaterial
-            ref={smoke}
-            uniforms={uniforms.smoke}
-            vertexShader={vertexShader}
-            fragmentShader={smokeShader}
-            transparent
-            depthWrite={false}
-          />
-        </mesh>
-      </Billboard>
-      <Billboard lockX lockZ position={[0, 0.64, 0]}>
-        <mesh name="Hearth fire" renderOrder={1}>
-          <planeGeometry args={[1.26, 1.28]} />
-          <shaderMaterial
-            ref={flame}
-            uniforms={uniforms.flame}
-            vertexShader={vertexShader}
-            fragmentShader={flameShader}
-            transparent
-            depthWrite={false}
-          />
-        </mesh>
-      </Billboard>
+      <mesh position={[0.13, -0.107, 0.02]} scale={[0.51, 0.083, 0.8]}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial color="#45171a" emissive="#c54c12" emissiveIntensity={0.7} roughness={1} />
+      </mesh>
+      <instancedMesh name="Hearth flames" ref={flames} args={[undefined, undefined, tongues.length]} renderOrder={1}>
+        <cylinderGeometry args={[0.006, 0.48, 1, 9, 9, true]} onUpdate={(geometry) => {
+          if (!geometry.userData.baseAtZero) {
+            geometry.translate(0, 0.5, 0)
+            geometry.userData.baseAtZero = true
+          }
+        }} />
+        <shaderMaterial ref={flameMaterial} uniforms={uniforms} vertexShader={flameVertex} fragmentShader={flameFragment}
+          transparent depthWrite={false} blending={AdditiveBlending} />
+      </instancedMesh>
+      <points name="Hearth embers" frustumCulled={false} renderOrder={2}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[sparks, 3]} />
+        </bufferGeometry>
+        <shaderMaterial ref={emberMaterial} uniforms={uniforms} vertexShader={emberVertex} fragmentShader={emberFragment}
+          transparent depthWrite={false} blending={AdditiveBlending} />
+      </points>
       <pointLight
         ref={flicker}
         name="Hearth light"
-        position={[-0.15, 0.44, 0.5]}
-        color="#ff913f"
-        intensity={12}
-        distance={4.8}
+        position={[-0.52, 0.55, -0.08]}
+        color="#ff853f"
+        intensity={17}
+        distance={5}
       />
     </group>
   )

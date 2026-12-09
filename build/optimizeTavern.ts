@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { NodeIO } from '@gltf-transform/core'
 import type { Texture } from '@gltf-transform/core'
-import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions'
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { reorder, simplifyPrimitive, textureCompress, weldPrimitive } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import sharp from 'sharp'
@@ -9,6 +9,8 @@ import sharp from 'sharp'
 const characterNames = new Set(['Ryu', 'Varis', 'Felipe'])
 const floorboards = new URL('./textures/floorboards.webp', import.meta.url)
 const doorMaterialName = 'Material.007'
+const largeAtlases = /^(Quadro|Mesas|pergaminhos)$/
+const architectureTextures = /^(Weathered Medieval Tavern Floorboards|Parede|Hand-Painted (Fantasy Crate|Cobblestone Wall) Texture)$/
 const fallbackTextures = new Map([
   ['Floor', floorboards],
   ['Material.010', new URL('./textures/plaster.webp', import.meta.url)],
@@ -43,8 +45,6 @@ export async function optimizeTavern(source: Uint8Array) {
     if (name === doorMaterialName) material.setBaseColorFactor([0.76, 0.68, 0.54, 1])
     material.getBaseColorTextureInfo()?.setMagFilter(9729).setMinFilter(9987)
   }
-  if (loadedTextures.size) document.createExtension(EXTTextureWebP).setRequired(true)
-
   const detailedMeshes = new Set(
     document.getRoot().listNodes()
       .filter((node) => characterNames.has(node.getName()))
@@ -72,7 +72,8 @@ export async function optimizeTavern(source: Uint8Array) {
 
   await document.transform(
     reorder({ encoder: MeshoptEncoder, target: 'performance' }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', lossless: true }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 90, resize: [1536, 1536], pattern: largeAtlases }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 92, pattern: architectureTextures }),
   )
   document.createExtension(EXTMeshoptCompression).setRequired(true)
   return io.writeBinary(document)

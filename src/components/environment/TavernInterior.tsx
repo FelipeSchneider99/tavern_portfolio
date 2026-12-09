@@ -2,17 +2,17 @@ import { useGLTF } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { CapsuleCollider, CuboidCollider, RigidBody } from '@react-three/rapier'
 import { useEffect, useMemo } from 'react'
-import { Box3, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
+import { Box3, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
 import type { Mesh, Object3D, Vector3Tuple } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { getNpcId } from '../../data/npcDialogues'
-import { tavernBayGlazing, tavernDoorNodes, tavernEntranceX, tavernFrontDepth, tavernModelUrl, tavernWindows } from '../../data/tavernModel'
+import { tavernCats, tavernDoorNodes, tavernEntranceX, tavernFrontDepth, tavernModelUrl, tavernWindows } from '../../data/tavernModel'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import type { ExperienceEvent, ExperienceState } from '../../types/experience'
 import { Door } from '../objects/Door'
 import type { DoorLeaf } from '../objects/Door'
 import { CandleFlame } from './CandleFlame'
-import { WindowGlazing, windowOpacity, windowTint } from './WindowGlazing'
+import { WindowGlazing } from './WindowGlazing'
 
 const position: Vector3Tuple = [tavernEntranceX, 0, -tavernFrontDepth]
 const rotation: Vector3Tuple = [0, Math.PI, 0]
@@ -57,18 +57,22 @@ function detachNode(model: Object3D, node: Object3D) {
 }
 
 function detachDoor(model: Object3D, leaf?: Object3D, detail?: Object3D): DoorLeaf | null {
+  // A former door name may be reused by another mesh after exporting from Blender.
+  const doorParts = [leaf, detail].filter((node): node is Mesh => {
+    const mesh = node as Mesh | undefined
+    return !!mesh?.isMesh && [mesh.material].flat().some((material) => material.name === tavernDoorNodes.material)
+  })
   // Blender can join the leaf and the trim under the trim object's name.
-  const door = leaf ?? detail
+  const door = doorParts[0]
   if (!door) return null
   const bounds = new Box3().setFromObject(door, true)
   if (bounds.isEmpty()) return null
   const center = bounds.getCenter(new Vector3())
   // Model-space +X becomes the left side of the doorway as seen from outside.
   const pivot = new Vector3(bounds.max.x, bounds.min.y, center.z)
-  const parts = leaf && detail ? [leaf, detail] : [door]
-  for (const part of parts) detachNode(model, part).position.sub(pivot)
+  for (const part of doorParts) detachNode(model, part).position.sub(pivot)
   return {
-    parts,
+    parts: doorParts,
     pivot: pivot.toArray(),
     colliderCenter: center.sub(pivot).toArray(),
     colliderHalfExtents: bounds.getSize(new Vector3()).multiplyScalar(0.5).toArray(),
@@ -82,14 +86,13 @@ export function TavernInterior({ onInteract, state, dispatch }: {
 }) {
   const { scene } = useGLTF(tavernModelUrl)
   const reducedMotion = useReducedMotion()
-  const { model, characters, candles, scenery, windows, floorMaterial, bayMaterial, door } = useMemo(() => {
+  const { model, characters, candles, scenery, windows, floorMaterial, door } = useMemo(() => {
     const instance = clone(scene)
     // Ignore an authored reference plane without removing the actual floor primitive.
     instance.children.find((node) => node.userData.name === 'Plane')?.removeFromParent()
     const npcs: Object3D[] = []
     const bottles: Mesh[] = []
     let floorMaterial: MeshStandardMaterial | undefined
-    let bayMaterial: MeshBasicMaterial | undefined
     const byName = new Map<string, Object3D>()
     instance.traverse((node) => byName.set(node.userData.name ?? node.name, node))
     const windows = tavernWindows.filter(({ node }) => byName.has(node))
@@ -104,17 +107,12 @@ export function TavernInterior({ onInteract, state, dispatch }: {
         object.userData.npcId = npcId
         npcs.push(object)
       }
+      if (tavernCats.has(name)) object.userData.catId = name
       const mesh = object as Mesh
       if (!mesh.isMesh) return
       mesh.castShadow = true
       mesh.receiveShadow = true
-      if (name === tavernBayGlazing) {
-        bayMaterial = new MeshBasicMaterial({
-          side: DoubleSide, color: windowTint, transparent: true, opacity: windowOpacity, depthWrite: false,
-        })
-        mesh.material = bayMaterial
-        mesh.castShadow = false
-      }
+      if ([mesh.material].flat().some((material) => material.name === 'Cartazes')) mesh.userData.paperId = name
       if (!Array.isArray(mesh.material) && /^Bottle_[123]$/.test(mesh.material.name)) {
         mesh.castShadow = false
         bottles.push(mesh)
@@ -156,14 +154,10 @@ export function TavernInterior({ onInteract, state, dispatch }: {
       scenery: bottles.map((bottle) => detachNode(instance, bottle)),
       windows,
       floorMaterial,
-      bayMaterial,
     }
   }, [scene])
 
-  useEffect(() => () => {
-    floorMaterial?.dispose()
-    bayMaterial?.dispose()
-  }, [floorMaterial, bayMaterial])
+  useEffect(() => () => floorMaterial?.dispose(), [floorMaterial])
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
     let hit: Object3D | null = event.intersections[0]?.object ?? null
@@ -181,8 +175,8 @@ export function TavernInterior({ onInteract, state, dispatch }: {
     <group position={position} rotation={rotation}>
       <RigidBody type="fixed" colliders="trimesh">
         <primitive object={model} onClick={handleClick} />
-        {windows.map(({ node, at, width, height, yaw }) => (
-          <CuboidCollider key={node} args={[width / 2, height / 2, 0.05]} position={at} rotation={[0, yaw, 0]} />
+        {windows.map(({ id, at, width, height, yaw }) => (
+          <CuboidCollider key={id} args={[width / 2, height / 2, 0.035]} position={at} rotation={[0, yaw, 0]} />
         ))}
         {characters.map(({ npc, collider }) => collider && (
           <CapsuleCollider

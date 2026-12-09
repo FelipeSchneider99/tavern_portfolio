@@ -1,25 +1,43 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { npcDialogues } from '../../data/npcDialogues'
-import type { DialogueTopic, NpcId } from '../../data/npcDialogues'
+import type { DialogueNode, DialogueOption, NpcDialogueScript, NpcId } from '../../data/npcDialogues'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { readDialogueProgress, saveDialogueProgress } from '../../systems/DialogueProgress'
+import type { DialogueProgress } from '../../systems/DialogueProgress'
 
-type Frame = Pick<DialogueTopic, 'lines' | 'topics' | 'farewell'>
-type View = { trail: readonly [Frame, ...Frame[]]; line: number; reveal?: boolean }
+type View = { trail: readonly [DialogueNode, ...DialogueNode[]]; line: number; reveal?: boolean }
 type Choice = { id: string; label: string; explored?: boolean; select: () => void }
+
+const nodeProgress = (id: string) => 'node:' + id
+
+function openConversation(script: NpcDialogueScript, progress: DialogueProgress): DialogueNode {
+  if (!progress.hasMet || !script.returnGreeting) {
+    return { lines: script.greeting, topics: script.topics }
+  }
+
+  const lines: [string, ...string[]] = [script.returnGreeting]
+  const graph = script.graph
+  if (graph && progress.exploredTopics.includes(nodeProgress(graph.promiseReminder.node))) {
+    lines.push(graph.promiseReminder.line)
+  }
+  if (graph && progress.visitedMissionBoard) {
+    const followedUp = graph.boardFollowUp.topics?.some(({ id }) => progress.exploredTopics.includes(id))
+    lines.push(...(followedUp ? [graph.boardReminder] : graph.boardFollowUp.lines))
+    return { lines, topics: graph.boardFollowUp.topics }
+  }
+  return { lines, topics: script.topics }
+}
 
 export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: boolean) => void }) {
   const dialogue = npcDialogues[npc]
   const [progress, setProgress] = useState(() => readDialogueProgress(npc))
   const [fast, setFast] = useState(false)
   const [view, setView] = useState<View>(() => ({
-    trail: [{
-      lines: progress.hasMet && dialogue.returnGreeting ? [dialogue.returnGreeting] : dialogue.greeting,
-      topics: dialogue.topics,
-    }],
+    trail: [openConversation(dialogue, progress)],
     line: 0,
   }))
+  const turns = useRef(0)
   const frame = view.trail[view.trail.length - 1]
   const hasNextLine = view.line < frame.lines.length - 1
 
@@ -29,19 +47,43 @@ export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: 
     }
   }, [dialogue.returnGreeting, npc, progress])
 
-  function selectTopic(topic: DialogueTopic) {
-    const explored = progress.exploredTopics.includes(topic.id)
-    if (topic.repeat && !explored) {
-      const updated = { hasMet: true, exploredTopics: [...progress.exploredTopics, topic.id] }
+  function remember(...ids: string[]) {
+    const unseen = ids.filter((id) => !progress.exploredTopics.includes(id))
+    if (unseen.length) {
+      const updated = { ...progress, hasMet: true, exploredTopics: [...progress.exploredTopics, ...unseen] }
       saveDialogueProgress(npc, updated)
       setProgress(updated)
     }
-    const next: Frame = {
-      lines: explored && topic.repeat ? [topic.repeat] : topic.lines,
-      topics: topic.topics,
-      farewell: topic.farewell,
+  }
+
+  function selectTopic(topic: DialogueOption) {
+    const graph = dialogue.graph
+    if ('next' in topic) {
+      if (topic.next === 'RETORNAR_MENU') {
+        remember(topic.id)
+        const [root] = view.trail
+        setView({ trail: [{ ...root, topics: dialogue.topics }], line: root.lines.length - 1, reveal: true })
+        return
+      }
+      const node = graph?.nodes[topic.next]
+      if (!graph || !node) return
+      const seenId = nodeProgress(topic.next)
+      const seen = progress.exploredTopics.includes(seenId)
+      remember(topic.id, seenId)
+      const repeat = topic.next === graph.longFarewell.node && turns.current >= 4
+        ? graph.longFarewell.line
+        : seen ? node.repeat : undefined
+      turns.current += 1
+      setView({ trail: [...view.trail, { ...node, lines: repeat ? [repeat] : node.lines }], line: 0 })
+      return
     }
-    setView({ trail: [...view.trail, next], line: 0 })
+
+    const explored = progress.exploredTopics.includes(topic.id)
+    if (topic.repeat) remember(topic.id)
+    setView({
+      trail: [...view.trail, { ...topic, lines: explored && topic.repeat ? [topic.repeat] : topic.lines }],
+      line: 0,
+    })
   }
 
   function escape(complete: boolean) {
@@ -57,7 +99,15 @@ export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: 
   if (hasNextLine) {
     choices.push({ id: 'continue', label: 'Continuar', select: () => setView({ trail: view.trail, line: view.line + 1 }) })
   } else if (frame.farewell) {
-    choices.push({ id: 'end', label: 'Continuar', select: onClose })
+    choices.push({ id: 'end', label: 'Continuar', select: () => onClose() })
+  } else if (dialogue.graph && !frame.topics && view.trail.length > 1) {
+    choices.push({
+      id: 'back', label: 'Continuar', select: () => {
+        const [root, ...rest] = view.trail
+        const trail = [root, ...rest.slice(0, -1)] as const
+        setView({ trail, line: trail[trail.length - 1].lines.length - 1, reveal: true })
+      },
+    })
   } else {
     choices.push(...(frame.topics ?? []).map((topic) => ({
       id: topic.id,
@@ -69,7 +119,7 @@ export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: 
 
   return (
     <DialogueBox
-      key={`${view.trail.length}:${view.line}`}
+      key={`${view.trail.length}:${view.line}:${choices[0]?.id ?? ''}`}
       name={dialogue.name}
       text={frame.lines[view.line]}
       reveal={view.reveal}

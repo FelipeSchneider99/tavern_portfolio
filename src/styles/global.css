@@ -129,6 +129,156 @@ kbd {
   font: 600 0.9rem/1.35 'Courier New', monospace;
 }
 
+.cat-thought {
+  position: relative;
+  display: block;
+  filter: drop-shadow(2px 2px 0 #23181055);
+  transform: translate(38%, -38%);
+}
+
+.cat-thought-outline,
+.cat-thought-paper {
+  --corner: 8px;
+  --step: 4px;
+  display: block;
+  clip-path: polygon(
+    var(--corner) 0, calc(100% - var(--corner)) 0,
+    calc(100% - var(--corner)) var(--step), calc(100% - var(--step)) var(--step),
+    calc(100% - var(--step)) var(--corner), 100% var(--corner),
+    100% calc(100% - var(--corner)), calc(100% - var(--step)) calc(100% - var(--corner)),
+    calc(100% - var(--step)) calc(100% - var(--step)), calc(100% - var(--corner)) calc(100% - var(--step)),
+    calc(100% - var(--corner)) 100%, var(--corner) 100%,
+    var(--corner) calc(100% - var(--step)), var(--step) calc(100% - var(--step)),
+    var(--step) calc(100% - var(--corner)), 0 calc(100% - var(--corner)),
+    0 var(--corner), var(--step) var(--corner), var(--step) var(--step), var(--corner) var(--step)
+  );
+}
+
+.cat-thought-outline {
+  padding: 2px;
+  background: #392c23;
+}
+
+.cat-thought-paper {
+  --corner: 6px;
+  --step: 2px;
+  padding: 4px 8px 6px;
+  background: #fff9e9;
+}
+
+.cat-thought canvas {
+  display: block;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+.cat-thought::before,
+.cat-thought::after {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #392c23;
+  background: #fff9e9;
+  content: '';
+}
+
+.cat-thought::before {
+  width: 8px;
+  height: 8px;
+  bottom: -7px;
+  left: 12px;
+}
+
+.cat-thought::after {
+  width: 6px;
+  height: 6px;
+  bottom: -13px;
+  left: 5px;
+}
+
+.notice-dialog {
+  box-sizing: border-box;
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: visible;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.notice-dialog::backdrop {
+  background: #100e13aa;
+}
+
+.notice-page {
+  position: relative;
+  width: min(26rem, 87vw, 61dvh);
+  aspect-ratio: 0.72;
+  border-radius: 3% 2% 4% 2% / 1.5% 2% 2% 1.7%;
+  background:
+    radial-gradient(ellipse at 65% 28%, #f5e7c672, transparent 68%),
+    radial-gradient(ellipse at center, #e7d1a5 46%, #c29b66 95%, #a77745),
+    #e7d1a5;
+  box-shadow: inset 0 0 1.5rem #6d431b55, 0 1rem 3rem #0009;
+  transform-origin: 50% 42%;
+  animation: notice-unfold 470ms cubic-bezier(0.18, 0.72, 0.22, 1) both;
+}
+
+.notice-page::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 13% 21%, #b78b532d, transparent 24%),
+    radial-gradient(ellipse at 88% 77%, #ad81442e, transparent 34%),
+    radial-gradient(ellipse at 47% 62%, #ffefc964, transparent 42%);
+  opacity: 0.55;
+  content: '';
+  pointer-events: none;
+}
+
+.notice-close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border-color: #765737;
+  background: #eddbb5;
+  color: #523c26;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.experience[data-playing='true'] .notice-dialog,
+.experience[data-playing='true'] .notice-dialog * {
+  cursor: auto;
+}
+
+.experience[data-playing='true'] .notice-close {
+  cursor: pointer;
+}
+
+@keyframes notice-unfold {
+  from {
+    opacity: 0.4;
+    transform: translate(var(--paper-x), var(--paper-y)) perspective(650px) rotateX(-53deg) rotateY(-58deg) rotateZ(-12deg) scale(0.13);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(650px) rotateX(7deg) rotateY(9deg) rotateZ(1deg) scale(1.02);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-page {
+    animation: none;
+  }
+}
+
 .interaction-panel {
   box-sizing: border-box;
   width: min(31rem, calc(100% - 2rem));

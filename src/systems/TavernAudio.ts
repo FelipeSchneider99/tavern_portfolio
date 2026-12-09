@@ -46,6 +46,7 @@ export class TavernAudio {
   private inside = false
   private hasEmitter = false
   private ryuPlaying = true
+  private paperNoise?: AudioBuffer
 
   constructor(private volumes: AudioVolumes = defaultVolumes) {
     this.master.gain.value = 0.55 * volumes.master / 100
@@ -119,6 +120,35 @@ export class TavernAudio {
     if (this.ryuPlaying === playing) return
     this.ryuPlaying = playing
     this.updateOcarinaVolume()
+  }
+
+  playPaper() {
+    if (!this.paperNoise) {
+      const { sampleRate } = this.context
+      this.paperNoise = this.context.createBuffer(1, Math.ceil(sampleRate * 0.36), sampleRate)
+      const samples = this.paperNoise.getChannelData(0)
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    }
+
+    const now = this.context.currentTime
+    const source = this.context.createBufferSource()
+    source.buffer = this.paperNoise
+    const filter = this.context.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 0.65
+    filter.frequency.setValueAtTime(1300, now)
+    filter.frequency.exponentialRampToValueAtTime(3200, now + 0.09)
+    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.36)
+    const envelope = this.context.createGain()
+    envelope.gain.setValueAtTime(0, now)
+    envelope.gain.linearRampToValueAtTime(0.5, now + 0.045)
+    envelope.gain.linearRampToValueAtTime(0.09, now + 0.12)
+    envelope.gain.linearRampToValueAtTime(0.35, now + 0.175)
+    envelope.gain.exponentialRampToValueAtTime(0.008, now + 0.36)
+
+    source.connect(filter).connect(envelope).connect(this.master)
+    source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect() }
+    source.start(now)
   }
 
   private updateMusicVolume() {

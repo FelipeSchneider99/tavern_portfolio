@@ -10,7 +10,13 @@ export const tavernDoorway = {
   depth: 0.436,
 }
 
-export const tavernDoorNodes = { leaf: 'Plane.054', detail: 'Plane.055' }
+export const tavernDoorNodes = { leaf: 'Plane.054', detail: 'Plane.055', material: 'Material.007' }
+export type CatSound = 'miau' | 'prrrrr'
+export const tavernCats = new Map<string, CatSound>([
+  ['Tofu', 'miau'],
+  ['Gatao', 'miau'],
+  ['Shoyu', 'prrrrr'],
+])
 export const tavernDoorStopZ = 2.8
 
 export function tavernPathX(z: number) {
@@ -18,19 +24,33 @@ export function tavernPathX(z: number) {
 }
 
 // Positions follow the GLB's local axes, before the scene group turns it around.
-export const tavernWindows = [
-  { node: 'Cube.058', at: [2.154, 2.324, -13.185], width: 1.11, height: 1.93, yaw: 0, shutter: true },
-  { node: 'Cube.054', at: [5.943, 2.324, -13.185], width: 1.11, height: 1.93, yaw: 0, shutter: true },
-  { node: 'Cube.059', at: [9.689, 2.324, -13.185], width: 1.11, height: 1.93, yaw: 0, shutter: true },
-  { node: 'Cube.049', at: [-12.69, 2.545, 2.03], width: 1.75, height: 1.84, yaw: Math.PI / 2, shutter: false },
-  { node: 'Cube.051', at: [12.66, 2.51, -6.06], width: 1.75, height: 1.85, yaw: Math.PI / 2, shutter: false },
-] satisfies Array<{
+type WindowPane = {
+  id: string
   node: string
   at: [number, number, number]
   width: number
   height: number
   yaw: number
   shutter: boolean
-}>
+}
 
-export const tavernBayGlazing = 'Cube.094'
+const bayProfile = [
+  [3.962, 12.75], [3.966, 13.828], [4.638, 14.205],
+  [7.482, 14.205], [8.15, 13.83], [8.155, 12.75],
+]
+
+export const tavernWindows: WindowPane[] = [
+  { id: 'front-left', node: 'Cube.058', at: [2.15, 2.325, -13.19], width: 1.08, height: 1.90, yaw: 0, shutter: true },
+  { id: 'front-center', node: 'Cube.054', at: [5.945, 2.325, -13.19], width: 1.08, height: 1.90, yaw: 0, shutter: true },
+  { id: 'front-right', node: 'Cube.059', at: [9.68, 2.325, -13.19], width: 1.08, height: 1.90, yaw: 0, shutter: true },
+  { id: 'side-left', node: 'Cube.049', at: [-12.69, 2.188, 2.03], width: 1.74, height: 1.82, yaw: Math.PI / 2, shutter: false },
+  { id: 'side-right', node: 'Cube.051', at: [12.66, 2.061, -6.057], width: 1.71, height: 1.82, yaw: Math.PI / 2, shutter: false },
+  ...bayProfile.slice(1).map(([x, z], index): WindowPane => {
+    const [previousX, previousZ] = bayProfile[index]
+    return {
+      id: `bay-${index}`, node: 'Cube.036', at: [(previousX + x) / 2, 2.253, (previousZ + z) / 2],
+      width: Math.hypot(x - previousX, z - previousZ), height: 1.65,
+      yaw: Math.atan2(previousZ - z, x - previousX), shutter: false,
+    }
+  }),
+]

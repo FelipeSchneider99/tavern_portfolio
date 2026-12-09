@@ -1,8 +1,9 @@
 import type { NpcId } from '../data/npcDialogues'
 
-type DialogueProgress = {
+export type DialogueProgress = {
   hasMet: boolean
   exploredTopics: readonly string[]
+  visitedMissionBoard?: boolean
 }
 
 const session = new Map<NpcId, DialogueProgress>()
@@ -17,14 +18,25 @@ export function readDialogueProgress(npc: NpcId): DialogueProgress {
     const stored = localStorage.getItem(storageKey(npc))
     if (!stored) return emptyProgress
     const value: unknown = JSON.parse(stored)
-    if (value && typeof value === 'object' && 'hasMet' in value && value.hasMet === true
+    if (value && typeof value === 'object' && 'hasMet' in value && typeof value.hasMet === 'boolean'
       && 'exploredTopics' in value && Array.isArray(value.exploredTopics)) {
-      return { hasMet: true, exploredTopics: value.exploredTopics.filter((id) => typeof id === 'string') }
+      return {
+        hasMet: value.hasMet,
+        exploredTopics: value.exploredTopics.filter((id) => typeof id === 'string'),
+        visitedMissionBoard: 'visitedMissionBoard' in value && value.visitedMissionBoard === true,
+      }
     }
   } catch {
     // The session fallback also works when storage is unavailable.
   }
   return emptyProgress
+}
+
+export function recordFelipeBoardVisit() {
+  const progress = readDialogueProgress('felipe')
+  if (!progress.visitedMissionBoard) {
+    saveDialogueProgress('felipe', { ...progress, visitedMissionBoard: true })
+  }
 }
 
 export function saveDialogueProgress(npc: NpcId, progress: DialogueProgress) {
