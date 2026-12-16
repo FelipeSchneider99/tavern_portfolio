@@ -219,8 +219,10 @@ export function Experience() {
             return
           }
           releaseCapture()
-          if (target.kind === 'npc') setNpc(target)
-          else {
+          if (target.kind === 'npc') {
+            event.preventDefault()
+            setNpc(target)
+          } else {
             const origin = new Vector3(...target.focus).project(view.camera)
             setNotice({ id: target.id, x: origin.x, y: origin.y })
             recordFelipeBoardVisit()

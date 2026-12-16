@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import { npcDialogues } from '../../data/npcDialogues'
 import type { DialogueNode, DialogueOption, NpcDialogueScript, NpcId } from '../../data/npcDialogues'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
@@ -161,30 +160,37 @@ function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscap
   }, [complete, fast, glyphs.length])
 
   useEffect(() => {
-    function handleEscape(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
-      event.preventDefault()
-      onEscape(complete)
-    }
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [complete, onEscape])
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (!event.repeat) onEscape(complete)
+        return
+      }
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
-    if (complete && choices.length && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
+      const previous = event.code === 'KeyW'
+      const next = event.code === 'KeyS'
+      if (complete && choices.length && (previous || next)) {
+        event.preventDefault()
+        const step = previous ? -1 : 1
+        setSelected((index) => (index + step + choices.length) % choices.length)
+        box.current?.focus({ preventScroll: true })
+        return
+      }
+
+      if (event.code !== 'KeyE' && event.code !== 'Enter') return
+      if (!event.repeat && event.code === 'Enter' && event.target instanceof HTMLButtonElement &&
+        box.current?.contains(event.target)) return
       event.preventDefault()
-      const step = event.code === 'ArrowUp' ? -1 : 1
-      const next = (selected + step + choices.length) % choices.length
-      setSelected(next)
-      box.current?.focus({ preventScroll: true })
-    } else if (!event.repeat && (event.code === 'KeyE' || event.code === 'Enter')) {
-      if (event.code === 'Enter' && event.target instanceof HTMLButtonElement) return
-      event.preventDefault()
+      if (event.repeat) return
       if (complete) choices[selected]?.select()
       else setShown(glyphs.length)
     }
-  }
+
+    // Leaving pointer lock can move focus outside the dialogue.
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [choices, complete, glyphs.length, onEscape, selected])
 
   useEffect(() => {
     activeChoice.current?.scrollIntoView({ block: 'nearest' })
@@ -198,7 +204,6 @@ function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscap
       aria-describedby="npc-dialogue-text"
       ref={box}
       tabIndex={-1}
-      onKeyDown={onKeyDown}
     >
       <h2 id="npc-dialogue-name">{name}</h2>
       <div className="npc-dialogue-body">
@@ -225,7 +230,7 @@ function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscap
       </div>
       <div className="npc-dialogue-footer">
         <p className="npc-dialogue-help">
-          {complete && choices.length > 1 && <><kbd>↑ ↓</kbd> escolher <span aria-hidden="true">·</span> </>}
+          {complete && choices.length > 1 && <><kbd>W S</kbd> escolher <span aria-hidden="true">·</span> </>}
           {(!complete || choices.length > 0) && (
             <><kbd>E</kbd> ou <kbd>Enter</kbd> {complete ? 'confirmar' : 'ler tudo'} <span aria-hidden="true">·</span> </>
           )}

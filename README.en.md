@@ -15,7 +15,7 @@ The project is in development. The experience starts at eye level outside the ta
 - Talk to Felipe, the owner, about the tavern, his adventures, work experience, studies, and plans. Felipe, Varis, and Ryu each remember the topics you've explored in this browser. Grayed-out options remain selectable.
 - Aim at Tofu, Gatao, or Shoyu and press **E**. Tofu has a short, high-pitched meow, Gatao has a longer, deeper meow, and Shoyu purrs. All three show pixelated thought bubbles. The 8-bit sounds follow the master volume.
 - Open one of the four parchments on the quest board. The page unfolds with a paper rustle and opens blank, ready for project content.
-- See the village through the windows and explore the hall with textured tables, candles, and a fireplace with 3D flames, glowing embers, sparks, and flickering light.
+- Follow the uphill path to the tavern, with the village below and an aurora overhead. Explore the hall with textured tables, candles, and a fireplace with 3D flames, glowing embers, sparks, and flickering light.
 
 ## Run locally
 
@@ -40,7 +40,7 @@ The repository includes the GLB model and both audio tracks. Once the scene load
 | **Left Shift** + movement | Sprint at 2× walking speed while holding the key |
 | **Mouse** or **← →** | Look around. The camera follows mouse movement without dragging. |
 | **E** | Interact with the NPC, cat, or parchment in your sights, or close the open door. The door can be closed once per visit. |
-| **↑ ↓** and **Enter** or **E** | Select and confirm a dialogue option |
+| **W** or **S**, then **E** or **Enter** | Select and confirm a dialogue option |
 | **Double arrow in the dialogue box** | Toggle the text speed between 1× and 2× |
 | **Esc** | Pause or resume exploration, go back from a submenu, return to the first dialogue menu, close the conversation, or close a parchment. |
 
@@ -73,6 +73,7 @@ To test directly on the other computer, download or clone the repository there, 
 - The scene rotates the GLB 180° and aligns the doorway with the center of the floor. In Three.js the exterior is at `+Z` and the interior at `−Z`. Keep the door leaf separate from the façade. The animation uses the exported leaf and derives the hinge from the mesh bounds.
 - Static collisions use the GLB meshes. The player can climb steps up to 23 cm high. Window panes have their own colliders, and the door collider follows its swing. The scene omits the reference `Plane` because the model already has a floor.
 - Keep the names `Ryu`, `Varis`, and `Felipe` when moving characters in Blender. Their collision capsules follow the exported meshes.
+- To export a character in a static pose, select the desired frame and turn off **Use Rest Position Armature** in the glTF exporter's armature options.
 - Keep the names `Tofu`, `Gatao`, and `Shoyu`. Export each parchment as a separate object with the `Cartazes` material so the game can identify it as interactive.
 - Group candle bodies in `candles` and enable **Full Collection Hierarchy** when exporting. The site places a flame and light above each mesh. With a flat export it recognizes slim blocks about 4 × 16 × 4 cm.
 - Prefix new asset paths with `import.meta.env.BASE_URL` so they also work when deployed under a subdirectory.
@@ -114,7 +115,7 @@ The first-person controls take over the same camera after the animated entrance.
 - The [pixelated renderer](src/components/environment/PixelatedRenderer.tsx) draws the scene at 30% of the window size and upscales it with nearest-neighbor filtering. An expanded alpha mask outlines silhouettes. The interface stays at full resolution.
 - Shadow maps update when the scene loads and while the door opens. The interaction system uses hit volumes for NPCs and cats, tests the mesh of each parchment, and checks for obstructions in front of the target.
 - The development server caches an optimized model until the GLB changes. Optimization simplifies hair and fur, compresses geometry with Meshopt, and uses WebP for larger environment textures. The board, table, and parchment textures are capped at 1536 px on their longest side. The Blender export lives in `public/` and the optimized model in `dist/`.
-- The current production GLB is **8.74 MB**, down from **79.33 MB** for the Blender export. The Brotli variant is **6.93 MB**.
+- The current model goes from **2.10 million** to **258.2 thousand triangles** in the production build. The build reuses identical meshes, and the optimized GLB is **8.33 MB**, or **7.44 MB** with Brotli.
 - Open **Esc → Vídeo** to choose the active frame rate limit. The active and idle or dialogue pairs are **30/15 (default)**, **60/30**, **120/60**, and **144/60**. The browser remembers your choice. Actual FPS depends on the hardware and display refresh rate.
 - The landing and pause screens redraw on demand. Rendering and audio suspend in hidden tabs.
 - Vite preview serves the Brotli variant when the browser supports it. Static hosts can serve the optimized GLB directly. To also use the `.glb.br` file, configure the original URL to negotiate the variant with `Content-Encoding: br` and `Vary: Accept-Encoding`.

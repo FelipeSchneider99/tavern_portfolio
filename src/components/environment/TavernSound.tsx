@@ -25,7 +25,7 @@ export function TavernSound({ audio }: { audio: RefObject<TavernAudio | null> })
 
     if (!ryu.current) {
       ryu.current = scene.getObjectByName('Ryu')
-      head.current = ryu.current?.parent?.getObjectByName('head')
+      head.current = ryu.current?.getObjectByName('head')
     }
     const { position, forward, up, source, orientation } = vectors
     camera.getWorldPosition(position)

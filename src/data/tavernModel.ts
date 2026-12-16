@@ -18,6 +18,13 @@ export const tavernCats = new Map<string, { thought: CatThoughtText; voice: CatV
   ['Gatao', { thought: 'miau', voice: 'gatao-meow' }],
   ['Shoyu', { thought: 'prrrrr', voice: 'purr' }],
 ])
+
+export function getTavernCatId(name: string) {
+  const baseName = name.replace(/\.\d{3}$/, '')
+  const id = baseName === 'Shoyo' ? 'Shoyu' : baseName
+  return tavernCats.has(id) ? id : undefined
+}
+
 export const tavernDoorStopZ = 2.8
 
 export function tavernPathX(z: number) {

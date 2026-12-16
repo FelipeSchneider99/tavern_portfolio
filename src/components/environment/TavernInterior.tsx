@@ -6,7 +6,7 @@ import { Box3, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three'
 import type { Mesh, Object3D, Vector3Tuple } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { getNpcId } from '../../data/npcDialogues'
-import { tavernCats, tavernDoorNodes, tavernEntranceX, tavernFrontDepth, tavernModelUrl, tavernWindows } from '../../data/tavernModel'
+import { getTavernCatId, tavernDoorNodes, tavernEntranceX, tavernFrontDepth, tavernModelUrl, tavernWindows } from '../../data/tavernModel'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import type { ExperienceEvent, ExperienceState } from '../../types/experience'
 import { Door } from '../objects/Door'
@@ -109,7 +109,8 @@ export function TavernInterior({ onInteract, state, dispatch, doorClosing, onDoo
         object.userData.npcId = npcId
         npcs.push(object)
       }
-      if (tavernCats.has(name)) object.userData.catId = name
+      const catId = getTavernCatId(name)
+      if (catId) object.userData.catId = catId
       const mesh = object as Mesh
       if (!mesh.isMesh) return
       mesh.castShadow = true

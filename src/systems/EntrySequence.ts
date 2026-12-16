@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { MathUtils, Quaternion, Vector3 } from 'three'
 import type { PerspectiveCamera, Vector3Tuple } from 'three'
 import { tavernDoorStopZ, tavernPathX } from '../data/tavernModel'
+import { tavernGroundY } from '../data/tavernTerrain'
 
 export const tavernFieldOfView = 58
 const eyeHeight = 1.65
@@ -13,7 +14,8 @@ const forward = new Quaternion()
 export function frameFacade(camera: PerspectiveCamera, aspect: number) {
   const halfWidthPerMeter = Math.tan(MathUtils.degToRad(tavernFieldOfView / 2)) * aspect
   const distance = Math.min(66, Math.max(30, 6 + 16 / halfWidthPerMeter))
-  camera.position.set(tavernPathX(distance), eyeHeight, distance)
+  const x = tavernPathX(distance)
+  camera.position.set(x, eyeHeight + tavernGroundY(x, distance) - tavernGroundY(0, 0), distance)
   camera.lookAt(facadeFocus)
 }
 
@@ -29,9 +31,10 @@ export function walkToDoor(camera: PerspectiveCamera, reducedMotion: boolean, on
     ease: 'sine.inOut',
     onUpdate: () => {
       const z = MathUtils.lerp(startingZ, tavernDoorStopZ, progress.value)
+      const x = tavernPathX(z)
       const stride = reducedMotion ? 0 : Math.sin(progress.value * duration * Math.PI * 3.6)
         * Math.sin(progress.value * Math.PI) * 0.022
-      camera.position.set(tavernPathX(z), eyeHeight + stride, z)
+      camera.position.set(x, eyeHeight + tavernGroundY(x, z) - tavernGroundY(0, 0) + stride, z)
       camera.quaternion.slerpQuaternions(startingRotation, forward, MathUtils.smoothstep(progress.value, 0, 0.58))
     },
     onComplete,
