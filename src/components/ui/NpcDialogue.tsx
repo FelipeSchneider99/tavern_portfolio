@@ -28,7 +28,11 @@ function openConversation(script: NpcDialogueScript, progress: DialogueProgress)
   return { lines, topics: script.topics }
 }
 
-export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: boolean) => void }) {
+export function NpcDialogue({ npc, onClose, onSpeakingChange }: {
+  npc: NpcId
+  onClose: (capture?: boolean) => void
+  onSpeakingChange?: (speaking: boolean) => void
+}) {
   const dialogue = npcDialogues[npc]
   const [progress, setProgress] = useState(() => readDialogueProgress(npc))
   const [fast, setFast] = useState(false)
@@ -126,12 +130,13 @@ export function NpcDialogue({ npc, onClose }: { npc: NpcId; onClose: (capture?: 
       fast={fast}
       onToggleSpeed={() => setFast((value) => !value)}
       onEscape={escape}
+      onSpeakingChange={onSpeakingChange}
       atRootMenu={view.trail.length === 1 && !hasNextLine}
     />
   )
 }
 
-function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscape, atRootMenu }: {
+function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscape, atRootMenu, onSpeakingChange }: {
   name: string
   text: string
   reveal?: boolean
@@ -140,6 +145,7 @@ function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscap
   onToggleSpeed: () => void
   onEscape: (complete: boolean) => void
   atRootMenu: boolean
+  onSpeakingChange?: (speaking: boolean) => void
 }) {
   const reducedMotion = useReducedMotion()
   const [shown, setShown] = useState(0)
@@ -148,6 +154,10 @@ function DialogueBox({ name, text, reveal, choices, fast, onToggleSpeed, onEscap
   const activeChoice = useRef<HTMLButtonElement>(null)
   const glyphs = Array.from(text)
   const complete = Boolean(reveal || reducedMotion || shown >= glyphs.length)
+
+  useEffect(() => {
+    onSpeakingChange?.(!complete)
+  }, [complete, onSpeakingChange])
 
   useLayoutEffect(() => {
     box.current?.focus({ preventScroll: true })

@@ -45,7 +45,7 @@ The repository includes the GLB model and both audio tracks. Once the scene load
 | **Esc** | Pause or resume exploration, go back from a submenu, return to the first dialogue menu, close the conversation, or close a parchment. |
 
 The original score, **Luz de Brasa**, starts as you enter the tavern. The accompaniment plays in the background and the ocarina becomes more prominent as you approach Ryu.
-Open **Esc → Áudio** to adjust master and music volume. The browser remembers your settings. Ryu stops playing while you talk to him.
+Open **Esc → Áudio** to adjust master and music volume. The browser remembers your settings. Ryu lowers his ocarina at the start of a conversation, gestures while his lines appear, waits for an answer, and resumes playing when the dialogue ends.
 
 ## Test on another computer
 
@@ -73,6 +73,7 @@ To test directly on the other computer, download or clone the repository there, 
 - The scene rotates the GLB 180° and aligns the doorway with the center of the floor. In Three.js the exterior is at `+Z` and the interior at `−Z`. Keep the door leaf separate from the façade. The animation uses the exported leaf and derives the hinge from the mesh bounds.
 - Static collisions use the GLB meshes. The player can climb steps up to 23 cm high. Window panes have their own colliders, and the door collider follows its swing. The scene omits the reference `Plane` because the model already has a floor.
 - Keep the names `Ryu`, `Varis`, and `Felipe` when moving characters in Blender. Their collision capsules follow the exported meshes.
+- Ryu's rig has five animation clips: `Ryu_Play_Ocarina`, `Ryu_Stop_Playing`, `Ryu_Dialogue_Idle`, `Ryu_Dialogue_Talk`, and `Ryu_Resume_Playing`. Export the skeletal animations and shape keys with the GLB to preserve the interactions.
 - To export a character in a static pose, select the desired frame and turn off **Use Rest Position Armature** in the glTF exporter's armature options.
 - Keep the names `Tofu`, `Gatao`, and `Shoyu`. Export each parchment as a separate object with the `Cartazes` material so the game can identify it as interactive.
 - Group candle bodies in `candles` and enable **Full Collection Hierarchy** when exporting. The site places a flame and light above each mesh. With a flat export it recognizes slim blocks about 4 × 16 × 4 cm.
@@ -113,9 +114,9 @@ The first-person controls take over the same camera after the animated entrance.
 <summary>Rendering and model compression</summary>
 
 - The [pixelated renderer](src/components/environment/PixelatedRenderer.tsx) draws the scene at 30% of the window size and upscales it with nearest-neighbor filtering. An expanded alpha mask outlines silhouettes. The interface stays at full resolution.
-- Shadow maps update when the scene loads and while the door opens. The interaction system uses hit volumes for NPCs and cats, tests the mesh of each parchment, and checks for obstructions in front of the target.
+- Shadow maps update when the scene loads, while the door moves, and when Ryu changes poses. The interaction system uses hit volumes for NPCs and cats, tests the mesh of each parchment, and checks for obstructions in front of the target.
 - The development server caches an optimized model until the GLB changes. Optimization simplifies hair and fur, compresses geometry with Meshopt, and uses WebP for larger environment textures. The board, table, and parchment textures are capped at 1536 px on their longest side. The Blender export lives in `public/` and the optimized model in `dist/`.
-- The current model goes from **2.10 million** to **258.2 thousand triangles** in the production build. The build reuses identical meshes, and the optimized GLB is **8.33 MB**, or **7.44 MB** with Brotli.
+- The current model goes from **1.71 million** to **218.1 thousand triangles** in the production build. The build reuses identical meshes, preserves Ryu's animation clips, and the optimized GLB is **9.29 MB**, or **8.28 MB** with Brotli.
 - Open **Esc → Vídeo** to choose the active frame rate limit. The active and idle or dialogue pairs are **30/15 (default)**, **60/30**, **120/60**, and **144/60**. The browser remembers your choice. Actual FPS depends on the hardware and display refresh rate.
 - The landing and pause screens redraw on demand. Rendering and audio suspend in hidden tabs.
 - Vite preview serves the Brotli variant when the browser supports it. Static hosts can serve the optimized GLB directly. To also use the `.glb.br` file, configure the original URL to negotiate the variant with `Content-Encoding: br` and `Vary: Accept-Encoding`.

@@ -11,6 +11,7 @@ const floorboards = new URL('./textures/floorboards.webp', import.meta.url)
 const doorMaterialName = 'Material.007'
 const largeAtlases = /^(Quadro|Mesas|pergaminhos)$/
 const architectureTextures = /^(Weathered Medieval Tavern Floorboards|Parede|Telhado|Hand-Painted (Fantasy Crate|Cobblestone Wall) Texture)$/i
+const ryuTextures = /^(body|textura_ryu|Roupa|Hair|Ear Fur|Beard)(?:\.\d{3})?$/
 const fallbackTextures = new Map([
   ['Floor', floorboards],
   ['Material.010', new URL('./textures/plaster.webp', import.meta.url)],
@@ -50,7 +51,14 @@ export async function optimizeTavern(source: Uint8Array) {
     'meshopt.encoder': MeshoptEncoder,
   })
   const document = await io.readBinary(source)
-  if (selectVarisRig(document.getRoot().listNodes())) {
+  const nodes = document.getRoot().listNodes()
+  if (!nodes.some((node) => node.getName() === 'Ryu')) {
+    const ryu = nodes.find((node) => node.getName() === 'corpo' &&
+      node.getMesh()?.listPrimitives().some((primitive) => primitive.getMaterial()?.getName() === 'Corpo.001') &&
+      node.getMesh()?.listPrimitives().some((primitive) => primitive.getMaterial()?.getName() === 'Eyes.001'))
+    ryu?.setName('Ryu')
+  }
+  if (selectVarisRig(nodes)) {
     await document.transform(prune({
       propertyTypes: [
         PropertyType.MESH, PropertyType.PRIMITIVE, PropertyType.PRIMITIVE_TARGET,
@@ -107,6 +115,7 @@ export async function optimizeTavern(source: Uint8Array) {
     dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 90, resize: [1536, 1536], pattern: largeAtlases }),
     textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 92, pattern: architectureTextures }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', quality: 94, pattern: ryuTextures }),
   )
   document.createExtension(EXTMeshoptCompression).setRequired(true)
   return io.writeBinary(document)

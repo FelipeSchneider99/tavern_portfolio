@@ -12,6 +12,8 @@ import type { ExperienceEvent, ExperienceState } from '../../types/experience'
 import { Door } from '../objects/Door'
 import type { DoorLeaf } from '../objects/Door'
 import { CandleFlame } from './CandleFlame'
+import { RyuPerformance } from './RyuPerformance'
+import type { RyuInteraction } from './RyuPerformance'
 import { WindowGlazing } from './WindowGlazing'
 
 const position: Vector3Tuple = [tavernEntranceX, 0, -tavernFrontDepth]
@@ -79,14 +81,15 @@ function detachDoor(model: Object3D, leaf?: Object3D, detail?: Object3D): DoorLe
   }
 }
 
-export function TavernInterior({ onInteract, state, dispatch, doorClosing, onDoorClosed }: {
+export function TavernInterior({ onInteract, state, dispatch, doorClosing, onDoorClosed, ryuInteraction }: {
   onInteract: () => void
   state: ExperienceState
   dispatch: (event: ExperienceEvent) => void
   doorClosing: boolean
   onDoorClosed: () => void
+  ryuInteraction: RyuInteraction
 }) {
-  const { scene } = useGLTF(tavernModelUrl)
+  const { scene, animations } = useGLTF(tavernModelUrl)
   const reducedMotion = useReducedMotion()
   const { model, characters, candles, scenery, windows, floorMaterial, door } = useMemo(() => {
     const instance = clone(scene)
@@ -193,6 +196,7 @@ export function TavernInterior({ onInteract, state, dispatch, doorClosing, onDoo
       <WindowGlazing windows={windows} />
       {scenery.map((item) => <primitive key={item.uuid} object={item} />)}
       {characters.map(({ npc }) => <primitive key={npc.uuid} object={npc} />)}
+      <RyuPerformance npc={characters.find(({ npc }) => npc.userData.npcId === 'ryu')?.npc} clips={animations} {...ryuInteraction} />
       {candles.map(({ key, position }, index) => (
         <CandleFlame key={key} position={position} phase={index * 1.7} animated={!reducedMotion} />
       ))}

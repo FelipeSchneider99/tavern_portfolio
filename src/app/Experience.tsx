@@ -61,6 +61,8 @@ export function Experience() {
   const [paused, setPaused] = useState(false)
   const [npc, setNpc] = useState<NpcTarget | null>(null)
   const [focusedNpc, setFocusedNpc] = useState<NpcTarget | null>(null)
+  const [ryuReady, setRyuReady] = useState(false)
+  const [ryuSpeaking, setRyuSpeaking] = useState(false)
   const [aimedTarget, setAimedTarget] = useState<InteractionTarget | null>(null)
   const [catThought, setCatThought] = useState<{ position: Vector3Tuple; thought: CatThoughtText } | null>(null)
   const [notice, setNotice] = useState<OpenNotice | null>(null)
@@ -75,19 +77,17 @@ export function Experience() {
   const music = useRef<TavernAudio>(null)
   const onReady = useCallback(() => setReady(true), [])
   const onDoorClosed = useCallback(() => setDoorClosure('closed'), [])
+  const onRyuPlaying = useCallback((performing: boolean) => music.current?.setRyuPlaying(performing), [])
   const playing = state !== 'LANDING' && !paused
   const exploring = playing && state === 'EXPLORING'
   const inside = state === 'EXPLORING' || state === 'INTERACTING'
-  const reading = state === 'INTERACTING' && (!npc || focusedNpc === npc)
+  const dialogueVisible = npc !== null && focusedNpc === npc && (npc.id !== 'ryu' || ryuReady)
+  const reading = state === 'INTERACTING' && (!npc || dialogueVisible)
   const sceneFps = !playing ? 0 : reading ? frameRate.idle : frameRate.active
 
   useEffect(() => {
     music.current?.setInside(inside)
   }, [inside])
-
-  useEffect(() => {
-    music.current?.setRyuPlaying(npc?.id !== 'ryu')
-  }, [npc])
 
   useEffect(() => {
     if (!catThought) return
@@ -115,6 +115,8 @@ export function Experience() {
   const closeInteraction = useCallback(() => {
     setNpc(null)
     setFocusedNpc(null)
+    setRyuReady(false)
+    setRyuSpeaking(false)
     setNotice(null)
     dispatch('CLOSE_INTERACTION')
   }, [])
@@ -192,7 +194,7 @@ export function Experience() {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
       if (event.key === 'Escape') {
-        if (npc && focusedNpc === npc) return
+        if (dialogueVisible) return
         event.preventDefault()
         if (npc || notice) closeDialogue(false)
         else openMenu()
@@ -238,7 +240,7 @@ export function Experience() {
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeDialogue, closeInteraction, doorClosure, exploring, focusedNpc, notice, npc, openMenu, playing, releaseCapture, requestCapture, state])
+  }, [closeDialogue, closeInteraction, dialogueVisible, doorClosure, exploring, notice, npc, openMenu, playing, releaseCapture, requestCapture, state])
 
   function start() {
     resumeMusic()
@@ -304,7 +306,8 @@ export function Experience() {
             <Suspense fallback={null}>
               <Physics gravity={[0, -9.81, 0]} updatePriority={-1} paused={paused || state === 'INTERACTING'}>
                 <LandingScene state={state} />
-                <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} doorClosing={doorClosure === 'closing'} onDoorClosed={onDoorClosed} />
+                <TavernScene onInteract={interactWithScene} state={state} dispatch={dispatch} doorClosing={doorClosure === 'closing'} onDoorClosed={onDoorClosed}
+                  ryuInteraction={{ engaged: npc?.id === 'ryu', speaking: ryuSpeaking, onReady: setRyuReady, onPlaying: onRyuPlaying }} />
                 <FirstPersonController active={exploring} />
                 <TavernSound audio={music} />
                 {exploring && <NpcAimObserver onAim={setAimedTarget} doorClosure={doorClosure} />}
@@ -333,7 +336,7 @@ export function Experience() {
         />
       ) : state === 'INTERACTING' && (
         npc
-          ? focusedNpc === npc && <NpcDialogue key={npc.id} npc={npc.id} onClose={closeDialogue} />
+          ? dialogueVisible && <NpcDialogue key={npc.id} npc={npc.id} onClose={closeDialogue} onSpeakingChange={npc.id === 'ryu' ? setRyuSpeaking : undefined} />
           : notice
             ? <NoticePage key={notice.id} notice={notice} onClose={closeDialogue} />
             : <InteractionPanel />

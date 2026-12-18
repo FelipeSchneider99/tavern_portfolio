@@ -45,7 +45,7 @@ O modelo GLB e as duas faixas de áudio já fazem parte do projeto. Aguarde **En
 | **Esc** | Pausar ou retomar a exploração, voltar de um submenu, voltar ao início do diálogo, fechar a conversa ou fechar um pergaminho. |
 
 A trilha original **Luz de Brasa** começa após a entrada. O acompanhamento toca ao fundo e a ocarina fica mais presente conforme você se aproxima de Ryu.
-Em **Esc → Áudio**, ajuste o volume geral e o da música. As preferências ficam salvas neste navegador. Ryu interrompe a ocarina enquanto conversa.
+Em **Esc → Áudio**, ajuste o volume geral e o da música. As preferências ficam salvas neste navegador. Ryu abaixa a ocarina ao iniciar uma conversa, gesticula enquanto a fala é exibida, aguarda a resposta e volta a tocar ao encerrar o diálogo.
 
 ## Testar em outro computador
 
@@ -73,6 +73,7 @@ Para testar sem depender do primeiro computador, baixe ou clone o repositório n
 - A cena gira o GLB em 180° e alinha o vão ao centro do piso. No Three.js, o exterior fica em `+Z` e o interior em `−Z`. Mantenha a folha da porta separada da fachada. A animação usa a peça exportada e calcula a dobradiça a partir dos limites da malha.
 - As colisões estáticas usam as malhas do GLB. O jogador sobe degraus de até 23 cm. Os vidros têm colisores próprios e o colisor da porta acompanha o giro da folha. O plano de referência `Plane` é omitido porque o cenário já contém o piso.
 - Preserve os nomes `Ryu`, `Varis` e `Felipe` ao mover os personagens no Blender. As cápsulas de colisão acompanham as malhas exportadas.
+- O rig do Ryu contém cinco clipes de animação: `Ryu_Play_Ocarina`, `Ryu_Stop_Playing`, `Ryu_Dialogue_Idle`, `Ryu_Dialogue_Talk` e `Ryu_Resume_Playing`. Exporte as animações esqueléticas e as shape keys com o GLB para manter as interações.
 - Para exportar um personagem em pose estática, deixe a pose no frame desejado e desative **Use Rest Position Armature** nas opções de armature do exportador glTF.
 - Preserve os nomes `Tofu`, `Gatao` e `Shoyu`. Mantenha cada pergaminho como um objeto separado e com o material `Cartazes`, usado para reconhecer as folhas interativas.
 - Para adicionar velas, agrupe os corpos de cera em `candles` e habilite **Full Collection Hierarchy** na exportação. O site posiciona uma chama e uma luz no topo de cada malha. Na exportação sem hierarquia, o site reconhece os cubos esguios de aproximadamente 4 × 16 × 4 cm.
@@ -113,9 +114,9 @@ A mesma câmera atravessa o vão na sequência animada e passa ao controle de pr
 <summary>Renderização e compressão do modelo</summary>
 
 - O [renderizador pixelado](src/components/environment/PixelatedRenderer.tsx) desenha a cena a 30% da resolução da janela e amplia a imagem com filtro Nearest. A máscara alfa dilatada forma o contorno das silhuetas. A interface mantém a resolução normal.
-- Os mapas de sombra são atualizados no carregamento e durante a abertura da porta. A mira usa os volumes de NPCs e gatos, testa a malha de cada pergaminho e verifica se há obstáculos à frente do alvo.
+- Os mapas de sombra são atualizados no carregamento, durante o movimento da porta e nas mudanças de postura do Ryu. A mira usa os volumes de NPCs e gatos, testa a malha de cada pergaminho e verifica se há obstáculos à frente do alvo.
 - O servidor de desenvolvimento gera e reutiliza a versão otimizada até o GLB ser atualizado. A otimização simplifica cabelo e pelagem, comprime a geometria com Meshopt e usa WebP nas texturas maiores do cenário. As texturas do quadro, das mesas e dos pergaminhos ficam com até 1536 px na maior dimensão. O export do Blender fica em `public/` e a versão otimizada em `dist/`.
-- O modelo atual passa de **2,10 milhões** para **258,2 mil triângulos** na build. A build reaproveita malhas idênticas, e o GLB otimizado ocupa **8,33 MB** ou **7,44 MB** com Brotli.
+- O modelo atual passa de **1,71 milhão** para **218,1 mil triângulos** na build. A build reaproveita malhas idênticas, preserva os clipes do Ryu, e o GLB otimizado ocupa **9,29 MB** ou **8,28 MB** com Brotli.
 - Em **Esc → Vídeo**, escolha o limite de FPS em movimento. Os pares para movimento e repouso ou diálogo são **30/15 (padrão)**, **60/30**, **120/60** e **144/60**. A escolha fica salva no navegador. O FPS real depende do hardware e da taxa de atualização da tela.
 - A tela inicial e a pausa redesenham a cena quando necessário. A renderização e o áudio são suspensos em abas ocultas.
 - O preview entrega a variante Brotli quando o navegador aceita. A build funciona em hospedagem estática com o GLB otimizado. Para usar também a cópia `.glb.br`, configure a URL original para negociar a variante com `Content-Encoding: br` e `Vary: Accept-Encoding`.
